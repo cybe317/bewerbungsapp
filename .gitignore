@@ -14,7 +14,10 @@ node_modules/
 # Lokale Claude-Einstellungen
 .claude/settings.local.json
 
-# Daten-Exporte der App (persönliche Daten!)
-bewerbungen-export*.json
-*-export*.json
-/*.json
+# JSON-Dateien grundsätzlich ignorieren: Daten-Exporte der App enthalten
+# persönliche Daten. Echte Exporte gehören ohnehin nicht in diesen Ordner.
+*.json
+# Ausnahmen: App-Dateien unter public/ (werden veröffentlicht – dort nie
+# Exporte ablegen!) und ausschließlich fiktive Testdaten
+!public/**/*.json
+!tests/fixtures/*.json

@@ -19,7 +19,11 @@ fragen, nicht raten.
   Prompt-Vorschau und kopierten Text; der aktuelle Status wird immer aus
   `statusVerlauf` abgeleitet, nie separat gespeichert.
 - Reine Logik (URL, Status, Fälligkeit, Prompts, Import-Prüfung) ohne
-  DOM-Zugriffe, damit sie in `tests/tests.html` prüfbar ist.
+  DOM-Zugriffe und mit `heute` als Parameter, damit sie in
+  `tests/tests.html` mit festem Datum prüfbar ist.
+- Gespeicherte oder importierte Texte nur über `textContent`/`value`
+  ausgeben, nie über `innerHTML`. Als `href` nur URLs setzen, die
+  `pruefeUrl` bestehen.
 
 ## Ordner
 - App-Dateien liegen in `public/`. Nur dieser Ordner wird veröffentlicht.
@@ -31,7 +35,11 @@ fragen, nicht raten.
   in Testdateien, in Commits oder im Repo – auch nicht als Beispiel.
 - Testdaten sind ausschließlich fiktiv (z. B. „Beispiel GmbH“,
   `beispiel-firma.de`).
-- Export-Dateien (`bewerbungen-export*.json`) nie committen.
+- Export-Dateien und echte Daten nie im Projektordner ablegen oder committen.
+  `.gitignore` ignoriert alle `*.json` außer unter `public/` (App-Dateien)
+  und `tests/fixtures/` (nur fiktive Daten). In `public/` nie Exporte
+  ablegen.
+- Vor jeder Veröffentlichung den tatsächlichen Inhalt von `public/` prüfen.
 - Zwischenablage nur auf ausdrücklichen Tipp lesen oder schreiben.
 
 ## Rollen

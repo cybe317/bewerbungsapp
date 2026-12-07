@@ -1,6 +1,9 @@
 # Bewerbungs-App – Spezifikation
 
-Stand: 2026-12-07 · Phase 1 (Spezifikation und Fundament)
+Stand: 2026-12-07 · Phase 1 (Spezifikation und Fundament) ·
+Revision 3 (Rev. 2: Review-Korrekturen; Rev. 3: Status „Nicht
+weiterverfolgt“, getrennte Recherche-Felder, Anschreiben-Entwurf,
+Entscheidungen, iPhone-Betrieb)
 
 Eine rein statische Web-App für die Werkstudentensuche: Stellen schnell
 speichern, Bewerbungen mit Prompts für Claude/ChatGPT vorbereiten und den
@@ -14,7 +17,8 @@ Bewerbungsstand mit wenigen Tipps erfassen.
 | Veröffentlichung | Später GitHub Pages, nur der Ordner `public/`. |
 | Speicher | `localStorage` des Browsers, ein Schlüssel `bewerbungsApp.daten.v1`. |
 | Skripte | Klassische `<script defer>`-Dateien, **keine ES-Module**, damit die App auch per Doppelklick (`file://`) ohne lokalen Server läuft. |
-| Zielgeräte | iPhone (Safari) zuerst, Desktop-Browser zweitens. Bedienbar mit dem Daumen, Tippziele ≥ 44 px. |
+| Zielgeräte | iPhone zuerst, Desktop-Browser zweitens. Bedienbar mit dem Daumen, Tippziele ≥ 44 px. |
+| Betrieb auf dem iPhone | **Nur** als Home-Bildschirm-App (Symbol), nicht im Safari-Tab – siehe 3 „iPhone: Home-Bildschirm-App“ und Entscheidung E2. |
 | Sprache | Oberfläche und Code-Bezeichner deutsch. |
 
 ### Phasen
@@ -22,8 +26,8 @@ Bewerbungsstand mit wenigen Tipps erfassen.
 | Phase | Inhalt |
 |---|---|
 | 1 | Spezifikation und Fundament (dieses Dokument, Repo-Regeln) |
-| 2 | Speichern und Schreiben: Stelle erfassen, Duplikaterkennung, Profil, beide Prompts mit Vorschau, Checkliste, Textbausteine |
-| 3 | Status, Übersicht und Backup → **Version 1 fertig** |
+| 2 | Speichern und Schreiben: Stelle erfassen, Duplikaterkennung, Stellenliste und Detailansicht zum Bearbeiten (inkl. Recherche-Felder und Anschreiben-Entwurf), Profil, beide Prompts mit Vorschau, Checkliste, Textbausteine, Home-Bildschirm-Betrieb |
+| 3 | Status, Übersicht (ersetzt die einfache Stellenliste) und Backup → **Version 1 fertig** |
 | später | siehe Abschnitt 7 „Spätere Erweiterungen“ |
 
 ---
@@ -33,11 +37,16 @@ Bewerbungsstand mit wenigen Tipps erfassen.
 ### 1.1 Konventionen
 
 - **Datum** (`Datum`): Zeichenkette `JJJJ-MM-TT` (z. B. `2026-12-07`), immer
-  als lokaler Kalendertag ohne Uhrzeit und ohne Zeitzone.
+  als lokaler Kalendertag ohne Uhrzeit und ohne Zeitzone. Gültig heißt:
+  Format passt **und** der Tag existiert im Kalender (kein `2026-02-30`).
 - **Zeitstempel** (`Zeitstempel`): ISO-8601 mit Uhrzeit (`new Date().toISOString()`),
   nur für technische Metadaten.
-- **ID**: `crypto.randomUUID()`; Fallback, falls nicht vorhanden:
+- **ID**: nichtleere Zeichenkette, innerhalb ihrer Liste eindeutig.
+  Erzeugt mit `crypto.randomUUID()`; Fallback, falls nicht vorhanden:
   Zeitstempel + Zufallszahl als Zeichenkette.
+- **„Heute“** wird in der Logik nie direkt aus der Uhr gelesen, sondern als
+  Parameter `heute` (Datum) übergeben. Die App übergibt das aktuelle lokale
+  Datum, Tests einen festen Tag.
 - Leere optionale Textfelder werden als `""` gespeichert, leere optionale
   Datums- und Zahlenfelder als `null`. Texte werden beim Speichern an den
   Rändern getrimmt.
@@ -56,33 +65,38 @@ Bewerbungsstand mit wenigen Tipps erfassen.
 }
 ```
 
-### 1.3 Profil (genau eines)
+Fehlt der Schlüssel (erster Start), legt die App diese Struktur leer an.
+
+### 1.3 Profil (genau eines, immer vorhanden)
 
 | Feld | Typ | Pflicht | Bedeutung |
 |---|---|---|---|
 | `studiengang` | Text | optional | z. B. „B.Sc. Wirtschaftsinformatik“ |
-| `semester` | Zahl (1–30) \| null | optional | aktuelles Fachsemester |
+| `semester` | ganze Zahl 1–30 \| null | optional | aktuelles Fachsemester |
 | `kenntnisse` | Text | optional | Freitext, eine Kenntnis pro Zeile oder kommagetrennt |
-| `wunschStunden` | Zahl (1–40) \| null | optional | gewünschte Wochenstunden |
+| `wunschStunden` | ganze Zahl 1–40 \| null | optional | gewünschte Wochenstunden |
 | `projekte` | Projekt[] | optional (leere Liste) | Belege für Fähigkeiten |
 
-**Projekt**
+**Projekt** – genau **drei Angaben**: Name, was ich gemacht habe, welche
+Fähigkeit das belegt. Diese drei Felder gelten überall gleich (Formular,
+Prompt-Zeile, Import).
 
 | Feld | Typ | Pflicht |
 |---|---|---|
-| `name` | Text | Pflicht (ein Projekt ohne Namen wird nicht gespeichert) |
+| `name` | Text, nicht leer | Pflicht (ein Projekt ohne Namen wird nicht gespeichert) |
 | `wasIchGemachtHabe` | Text | optional |
 | `welcheFaehigkeitDasBelegt` | Text | optional |
 
-Das Profil darf vollständig leer sein. Alle Profilfelder sind optional, weil
-die App auch ohne Profil sofort nutzbar sein soll.
+Das Profil darf vollständig leer sein.
+**Profil gilt als ausgefüllt**, wenn mindestens ein Feld nicht leer ist
+oder mindestens ein Projekt existiert; sonst als **leer**.
 
 ### 1.4 Stelle
 
 | Feld | Typ | Pflicht | Bedeutung |
 |---|---|---|---|
-| `id` | Text (UUID) | **Pflicht**, automatisch | |
-| `url` | Text (http/https-URL) | **Pflicht** | Link zur Anzeige, so gespeichert wie eingegeben (getrimmt) |
+| `id` | ID | **Pflicht**, automatisch | |
+| `url` | Text, gültige http/https-URL | **Pflicht** | Link, über den ich die Stelle gefunden habe (z. B. Jobportal). Getrimmte Eingabe; fehlte das Schema, mit vorangestelltem `https://` (siehe 2.1). Keine weitere Normalisierung. Grundlage der Duplikaterkennung. |
 | `titel` | Text | **Pflicht** | Stellentitel |
 | `firma` | Text | **Pflicht** | Firmenname |
 | `anzeigentext` | Text | optional | eingefügter Text der Anzeige |
@@ -91,15 +105,20 @@ die App auch ohne Profil sofort nutzbar sein soll.
 | `veroeffentlichtAm` | Datum \| null | optional | |
 | `bewerbungsfrist` | Datum \| null | optional | |
 | `nachfassenAm` | Datum \| null | optional | nächster Nachfasstermin |
-| `ansprechperson` | Text | optional | Name, ggf. mit Quelle |
-| `bewerbungsweg` | Text | optional | z. B. „Portal“, „E-Mail an …“, ggf. mit Quelle |
+| `originalanzeigeUrl` | Text: `""` oder gültige http/https-URL | optional | Originalanzeige auf der Firmenwebsite (Ergebnis der Recherche) |
+| `bewerbungsUrl` | Text: `""` oder gültige http/https-URL | optional | Link, über den ich mich bewerbe (Portal, Formular) |
+| `kontakt` | Text | optional | Ansprechperson oder Kontaktadresse, z. B. „Maria Beispiel, HR“ oder „karriere@beispiel-firma.de“ |
+| `kontaktQuelleUrl` | Text: `""` oder gültige http/https-URL | optional | wo der Kontakt steht (Beleg aus der Recherche) |
+| `kontaktIstAllgemein` | Boolean | optional (Standard `false`) | `true`, wenn `kontakt` keine bestimmte Person ist (z. B. Sammeladresse, „HR-Team“) |
 | `motivation` | Text | optional | warum diese Stelle (fließt in den Prompt) |
+| `anschreibenEntwurf` | Text | optional | eingefügter und weiterbearbeiteter Anschreiben-Entwurf |
 | `notizen` | Text | optional | |
 | `learnings` | Text | optional | was ich aus dem Prozess mitnehme |
 | `checkliste` | Checkliste | **Pflicht**, automatisch | |
 | `statusVerlauf` | StatusEintrag[] | **Pflicht**, automatisch, mind. 1 Eintrag | |
 
-**Checkliste** (feste Punkte, alle beim Anlegen `false`)
+**Checkliste** (feste Punkte, alle beim Anlegen `false`; jeder Wert ist
+ein Boolean)
 
 ```js
 { lebenslaufAktuell: false, anschreibenAngepasst: false, unterlagenAngehaengt: false }
@@ -113,8 +132,10 @@ die App auch ohne Profil sofort nutzbar sein soll.
 | `datum` | Datum | Pflicht |
 
 - Beim Anlegen: `statusVerlauf = [{ status: "gemerkt", datum: heute }]`.
+- Der erste Eintrag ist immer `gemerkt`; jeder weitere ist ein erlaubter
+  Übergang (2.6) vom vorherigen.
 - Der Verlauf ist immer aufsteigend nach `datum` sortiert; bei gleichem Datum
-  bleibt die Eingabereihenfolge erhalten.
+  bleibt die Eingabereihenfolge erhalten. Kein Datum liegt nach heute.
 - **Aktueller Status** = `status` des letzten Eintrags. Er wird nie separat
   gespeichert (keine doppelte Wahrheit).
 
@@ -122,9 +143,9 @@ die App auch ohne Profil sofort nutzbar sein soll.
 
 | Feld | Typ | Pflicht |
 |---|---|---|
-| `id` | Text (UUID) | Pflicht, automatisch |
-| `titel` | Text | Pflicht |
-| `text` | Text | Pflicht |
+| `id` | ID | Pflicht, automatisch |
+| `titel` | Text, nicht leer | Pflicht |
+| `text` | Text, nicht leer | Pflicht |
 
 ---
 
@@ -133,45 +154,88 @@ die App auch ohne Profil sofort nutzbar sein soll.
 ### 2.1 Stelle in ca. 15 Sekunden speichern
 
 - Formular „Neue Stelle“ zeigt **nur** die Pflichtfelder `url`, `titel`,
-  `firma` und den Button **„Speichern“**. Alles andere wird später in der
-  Detailansicht ergänzt.
+  `firma` und den Button **„Speichern“**. Alles andere wird in der
+  Detailansicht (2.1a) ergänzt.
 - Button **„Aus Zwischenablage einfügen“** neben dem Link-Feld:
   liest per `navigator.clipboard.readText()` (nur auf Tipp) und setzt den
   Text in das Feld `url`. Schlägt das Lesen fehl (Berechtigung verweigert,
   Browser unterstützt es nicht, `file://`), erscheint der Hinweis „Bitte
   Link manuell einfügen“ und der Fokus springt ins Link-Feld.
-- Validierung beim Speichern:
+- Validierung beim Speichern (`pruefeUrl`):
   - leere Pflichtfelder → Fehlermeldung direkt am Feld, nichts wird gespeichert;
-  - `url` ohne Schema (z. B. `firma.de/jobs/1`) → `https://` wird ergänzt;
-  - `url` nicht als http/https-URL lesbar → Fehlermeldung „Kein gültiger Link“.
+  - Eingabe trimmen; fehlt ein Schema (kein `://`), `https://` voranstellen;
+  - mit `new URL()` nicht lesbar oder Schema nicht `http`/`https` →
+    Fehlermeldung „Kein gültiger Link“;
+  - gespeichert wird der so entstandene Wert (`stelle.url`); er dient als
+    Linkziel und steht so im Recherche-Prompt.
 - Neue Stellen starten mit Status **Gemerkt** (Datum: heute).
-- Nach dem Speichern: kurze Bestätigung, Formular leert sich, Link
-  „Details ergänzen“ öffnet die neue Stelle.
+- Nach **erfolgreichem** Speichern (siehe 2.9): kurze Bestätigung,
+  Formular leert sich, Link „Details ergänzen“ öffnet die neue Stelle.
+
+### 2.1a Stellenliste und Detailansicht (ab Phase 2)
+
+- **Stellenliste** (Phase 2): dauerhaft über die Navigation erreichbar,
+  alle Stellen als „Titel – Firma“, neueste zuerst (nach Anlagedatum =
+  Datum des ersten Verlaufseintrags, bei Gleichstand Eingabereihenfolge
+  umgekehrt). Ein Tipp öffnet die Detailansicht. In Phase 3 wird die
+  Liste durch die Übersicht (2.7) ersetzt.
+- **Detailansicht**: alle Felder aus 1.4 außer `id`, `checkliste` und
+  `statusVerlauf` sind als Formular editierbar. Datumsfelder als
+  `<input type="date">`.
+  - Gruppierung der Felder: *Stelle* (url, titel, firma, stunden,
+    einstieg, Daten), *Anzeige* (anzeigentext), *Recherche*
+    (originalanzeigeUrl, bewerbungsUrl, kontakt, kontaktQuelleUrl,
+    kontaktIstAllgemein als Schalter „Allgemeiner Kontakt, keine bestimmte
+    Person“), *Bewerbung* (motivation, anschreibenEntwurf), *Notizen*
+    (notizen, learnings).
+  - Button „Speichern“ übernimmt alle Änderungen gemeinsam; gleiche
+    Validierung wie 2.1. Bei geänderter URL läuft die Duplikatprüfung
+    gegen alle **anderen** Stellen (die eigene ist ausgenommen).
+  - `originalanzeigeUrl`, `bewerbungsUrl`, `kontaktQuelleUrl`: leer
+    erlaubt; sonst wie `url` mit `pruefeUrl` geprüft und gespeichert
+    (ggf. `https://` ergänzt), ungültig → Fehlermeldung am Feld. Keine
+    Duplikatprüfung auf diesen Feldern. Gesetzte Links sind klickbar.
+  - `anschreibenEntwurf`: großes Textfeld (mehrzeilig, wächst mit) mit
+    Button „Entwurf kopieren“ (nur auf Tipp, Fehlerfall wie 2.4). Der
+    Entwurf wird nur über „Speichern“ gesichert und bleibt nach Neuladen
+    und an späteren Tagen erhalten.
+  - Ungespeicherte Änderungen beim Verlassen der Ansicht (Navigation,
+    Zurück, Neuladen) → Rückfrage „Änderungen verwerfen?“.
+  - Die Prompt-Buttons (2.4) verwenden den **gespeicherten** Stand. Bei
+    ungespeicherten Änderungen erscheint vorher „Erst speichern?“
+    (Speichern und weiter / Abbrechen).
+  - Checkliste (2.5) speichert sofort, unabhängig vom Formular.
+  - Stelle löschen: Button mit Rückfrage („Stelle endgültig löschen?“).
+  - Stellenlink öffnet in neuem Tab (siehe 3).
 
 ### 2.2 Duplikaterkennung
 
 Vor dem Speichern wird die normalisierte URL mit den normalisierten URLs aller
-vorhandenen Stellen verglichen. Gespeichert wird weiterhin die Original-URL.
+(anderen) Stellen verglichen. Gespeichert wird weiterhin `stelle.url` aus 2.1;
+der normalisierte Wert wird **nur zum Vergleich** gebildet und nie gespeichert.
 
-**Normalisierung** (`normalisiereUrl`):
+**Normalisierung** (`normalisiereUrl`), Eingabe ist ein Wert, der
+`pruefeUrl` bestanden hat:
 
-1. Leerzeichen am Rand entfernen; fehlt das Schema, `https://` voranstellen.
-2. Mit `new URL()` parsen. Nicht parsebar oder nicht http/https → keine
-   Normalisierung möglich, Eingabe ungültig.
-3. Schema ignorieren: `http` und `https` gelten als gleich.
-4. Domain in Kleinbuchstaben, führendes `www.` entfernen, Standard-Port
-   (80/443) entfernen.
-5. Fragment (`#…`) entfernen.
-6. Tracking-Parameter entfernen (Vergleich ohne Groß-/Kleinschreibung):
-   alle mit Präfix `utm_` sowie `gclid`, `gbraid`, `wbraid`, `fbclid`,
-   `msclkid`, `yclid`, `mc_cid`, `mc_eid`, `_hsenc`, `_hsmi`, `igshid`,
-   `ref`, `refid`, `trk`, `trkinfo`, `trackingid`, `from`.
-7. Verbleibende Parameter nach Namen sortieren.
-8. Pfad: Schrägstrich am Ende entfernen (außer beim reinen `/`).
+1. Mit `new URL()` parsen. Der Browser entfernt dabei den Standardport
+   **des jeweiligen Schemas** (`http:80`, `https:443`); andere Ports
+   (z. B. `https://…:80`) bleiben erhalten und gehören zum Vergleichswert.
+2. Schema ignorieren: `http` und `https` gelten als gleich.
+3. Domain in Kleinbuchstaben, führendes `www.` entfernen.
+4. Fragment (`#…`) entfernen.
+5. Tracking-Parameter entfernen (Name ohne Groß-/Kleinschreibung
+   verglichen): alle mit Präfix `utm_` sowie `gclid`, `gbraid`, `wbraid`,
+   `fbclid`, `msclkid`, `yclid`, `mc_cid`, `mc_eid`, `_hsenc`, `_hsmi`,
+   `igshid`, `ref`, `refid`, `trk`, `trkinfo`, `trackingid`, `from`.
+6. Verbleibende Parameter nach Namen sortieren.
+7. Pfad: Schrägstrich am Ende entfernen (außer beim reinen `/`).
    Groß-/Kleinschreibung im Pfad bleibt erhalten.
 
+Ergebnisform: `host[:port]pfad[?parameter]`, z. B. `beispiel.de/a?a=1&b=2`.
+
 **Treffer:** Es wird nicht gespeichert. Hinweis „Diese Stelle hast du schon
-gespeichert:“ mit Link zum vorhandenen Eintrag („Titel – Firma, Status“).
+gespeichert:“ mit Link zum vorhandenen Eintrag („Titel – Firma“, ab Phase 3
+zusätzlich Status).
 
 ### 2.3 Profil
 
@@ -179,6 +243,8 @@ gespeichert:“ mit Link zum vorhandenen Eintrag („Titel – Firma, Status“)
 - Projekte: hinzufügen, bearbeiten, löschen (Löschen mit Rückfrage),
   Reihenfolge = Eingabereihenfolge.
 - Speichern per Button; ungespeicherte Änderungen beim Verlassen → Rückfrage.
+- Ungültige Zahlen (z. B. Semester 0 oder 31, Kommazahl) → Fehlermeldung
+  am Feld, nichts wird gespeichert.
 
 ### 2.4 Prompts mit Vorschau
 
@@ -186,8 +252,8 @@ Beide Prompt-Buttons öffnen zuerst eine **Vorschau**: ein schreibgeschütztes
 Textfeld mit exakt dem Text, der kopiert wird (dieselbe Funktion erzeugt
 Vorschau und Kopiertext). Darunter der Button **„Kopieren“**. Kopiert wird
 nur auf diesen Tipp (`navigator.clipboard.writeText`); Erfolg → „Kopiert“,
-Fehler → Hinweis „Text markieren und manuell kopieren“, Textfeld wird
-vollständig markiert.
+Fehler (z. B. unter `file://` oder ohne Berechtigung) → Hinweis „Text
+markieren und manuell kopieren“, das Textfeld wird vollständig markiert.
 
 Leere Felder erscheinen im Prompt als `(keine Angabe)`. Über der Vorschau
 stehen Warnungen, wenn wichtige Angaben fehlen; das Kopieren bleibt trotzdem
@@ -216,9 +282,12 @@ Semester: …
 Gewünschte Wochenstunden: …
 Kenntnisse: …
 Projekte:
-1. Name: … | Was ich gemacht habe: … | Belegt: …
+1. Name: … | Was ich gemacht habe: … | Welche Fähigkeit das belegt: …
 
 ## Meine Motivation für diese Stelle
+…
+
+## Kontakt für die Anrede
 …
 
 ## Aufgaben
@@ -233,12 +302,34 @@ Projekte:
    Angaben. Markiere Stellen, an denen ich etwas ergänzen muss, mit [ERGÄNZEN].
 ```
 
-Warnungen: „Profil ist leer“, „Keine Projekte im Profil“, „Kein Anzeigentext“,
-„Keine Motivation“.
+Bei `projekte: []` lautet der Abschnitt genau `Projekte: (keine Angabe)`.
+
+Abschnitt „Kontakt für die Anrede“:
+- `kontakt` gesetzt und `kontaktIstAllgemein = false` →
+  `<kontakt> (bestimmte Person – bitte persönlich anreden)`;
+- `kontakt` gesetzt und `kontaktIstAllgemein = true` →
+  `<kontakt> (allgemeiner Kontakt – bitte neutrale Anrede verwenden)`;
+- `kontakt` leer → `(keine Angabe – bitte neutrale Anrede verwenden)`.
+
+URLs (`url`, `originalanzeigeUrl`, `bewerbungsUrl`, `kontaktQuelleUrl`)
+und `anschreibenEntwurf` sind **nicht** Teil des Bewerbungs-Prompts.
+
+**Warnungen** (in dieser Reihenfolge, jede höchstens einmal):
+
+1. „Profil ist leer“ – wenn das Profil leer ist (1.3). Ersetzt dann die
+   Warnung 2.
+2. „Keine Projekte im Profil“ – nur wenn das Profil ausgefüllt ist, aber
+   `projekte` leer ist.
+3. „Kein Anzeigentext“
+4. „Keine Motivation“
+
+Zusätzlicher fester Hinweis über der Vorschau: „Dieser Text enthält
+persönliche Angaben aus deinem Profil.“
 
 #### 2.4.2 „Recherche-Prompt kopieren“
 
-Inhalt: **nur** Link, Firma und Titel (keine Profildaten). Aufbau:
+Inhalt: **nur** Link (`stelle.url`), Firma und Titel (keine Profildaten).
+Aufbau:
 
 ```
 Bitte recherchiere mit Websuche zu folgender Stellenanzeige:
@@ -246,27 +337,33 @@ Titel: …
 Firma: …
 Link: …
 
-1. Finde die Originalanzeige auf der offiziellen Website der Firma
-   (Karriereseite). Nenne den direkten Link oder schreibe „nicht gefunden“.
-2. Nenne die offizielle Ansprechperson für diese Stelle (Name, Funktion)
-   und/oder den offiziellen Bewerbungsweg (Portal, E-Mail-Adresse).
-3. Gib für jede Angabe die Quelle (URL) an. Verwende nur offizielle
-   Firmenquellen oder die Anzeige selbst. Rate nicht; wenn du nichts
-   Belastbares findest, schreibe das.
+Verwende nur offizielle Firmenquellen oder die Anzeige selbst. Rate nicht.
+Wenn du etwas nicht belastbar findest, schreibe „nicht gefunden“.
+Antworte genau in diesem Format:
+
+Originalanzeige: <direkter Link zur Anzeige auf der Firmenwebsite>
+Bewerbungslink: <Link zum Bewerbungsportal oder -formular>
+Kontakt: <Name und Funktion der Ansprechperson oder Kontaktadresse>
+Kontakt ist allgemein: <ja, wenn keine bestimmte Person; sonst nein>
+Quelle für den Kontakt: <URL der Seite, auf der der Kontakt steht>
 ```
 
-Das Ergebnis trägt der Nutzer von Hand in `ansprechperson` und
-`bewerbungsweg` ein. Die App liest keine Antwort ein.
+Keine Warnungen (alle drei Angaben sind Pflichtfelder). Die Zeilen der
+Antwort entsprechen 1:1 den Feldern `originalanzeigeUrl`, `bewerbungsUrl`,
+`kontakt`, `kontaktIstAllgemein`, `kontaktQuelleUrl`. Der Nutzer überträgt
+das Ergebnis **von Hand**; die App liest keine Antwort ein und sucht nicht
+selbst (Entscheidung E1, Abschnitt 8).
 
 ### 2.5 Checkliste und Textbausteine
 
 - Checkliste in der Detailansicht jeder Stelle: drei Kästchen
   „Lebenslauf aktuell“, „Anschreiben angepasst“, „Unterlagen angehängt“.
-  Jeder Tipp speichert sofort.
+  Jeder Tipp speichert sofort (Fehlerfall siehe 2.9).
 - Textbausteine: eigene Ansicht; anlegen, bearbeiten, löschen (mit
-  Rückfrage), Button „Kopieren“ je Baustein (nur auf Tipp).
+  Rückfrage), Button „Kopieren“ je Baustein (nur auf Tipp, Fehlerfall wie
+  2.4).
 
-### 2.6 Status
+### 2.6 Status (Phase 3)
 
 **Statuswerte** (gespeicherter Wert → Anzeige):
 
@@ -278,6 +375,8 @@ Das Ergebnis trägt der Nutzer von Hand in `ansprechperson` und
 | `gespraechGefuehrt` | Gespräch geführt | offen |
 | `angebot` | Angebot | offen |
 | `keineAntwort` | Keine Antwort | offen |
+| `nichtWeiterverfolgt` | Nicht weiterverfolgt | **Endstatus** (nur aus Gemerkt: nie beworben) |
+| `angenommen` | Angebot angenommen | **Endstatus** |
 | `abgelehnt` | Abgelehnt | **Endstatus** |
 | `zurueckgezogen` | Zurückgezogen | **Endstatus** |
 
@@ -286,16 +385,29 @@ die übrigen über „Anderer Status …“ auswählbar):
 
 | Von | Nach |
 |---|---|
-| Gemerkt | **Beworben**, Zurückgezogen |
+| Gemerkt | **Beworben**, Nicht weiterverfolgt |
 | Beworben | **Eingeladen**, Abgelehnt, Keine Antwort, Zurückgezogen |
 | Keine Antwort | **Eingeladen**, Abgelehnt, Zurückgezogen |
 | Eingeladen | **Gespräch geführt**, Abgelehnt, Zurückgezogen |
 | Gespräch geführt | **Angebot**, Eingeladen (weitere Runde), Abgelehnt, Keine Antwort, Zurückgezogen |
-| Angebot | Zurückgezogen (Angebot abgelehnt) – kein großer Button |
+| Angebot | **Angebot angenommen**, Zurückgezogen (Angebot abgelehnt) |
+| Nicht weiterverfolgt | – (Endstatus) |
+| Angebot angenommen | – (Endstatus) |
 | Abgelehnt | – (Endstatus) |
 | Zurückgezogen | – (Endstatus) |
 
-Ein Wechsel auf denselben Status ist nicht möglich.
+Ein Wechsel auf denselben Status ist nicht möglich. Jeder offene Status
+hat mindestens einen Ausgang; jeder Endstatus lässt sich über
+„Rückgängig“ korrigieren.
+
+**Abgrenzung der Endstatus ohne Erfolg:**
+- *Nicht weiterverfolgt* – gemerkte Stelle, bei der ich mich **nicht**
+  beworben habe (passt doch nicht, Frist verpasst, Stelle weg). Die Stelle
+  verschwindet aus den Terminen (2.7), bleibt aber mit vollständigem
+  Verlauf erhalten und zählt in Statistiken nicht als Bewerbung.
+- *Zurückgezogen* – ich habe mich beworben und die Bewerbung oder ein
+  Angebot selbst beendet.
+- *Abgelehnt* – die Firma hat abgesagt.
 
 **Datum eines Wechsels**
 
@@ -303,44 +415,52 @@ Ein Wechsel auf denselben Status ist nicht möglich.
   („nachtragen“).
 - Erlaubt: Datum ≥ Datum des bisher letzten Eintrags und ≤ heute.
   Sonst Fehlermeldung, nichts wird gespeichert.
-- **Korrigieren:** Im Verlauf kann das Datum jedes Eintrags geändert werden.
-  Regel: nicht in der Zukunft, nicht vor dem vorherigen und nicht nach dem
-  nächsten Eintrag (Reihenfolge bleibt erhalten).
+- **Korrigieren:** Im Verlauf kann das Datum jedes Eintrags geändert werden,
+  auch bei Endstatus. Regel: nicht nach heute, nicht vor dem vorherigen und
+  nicht nach dem nächsten Eintrag (Reihenfolge bleibt erhalten).
 - **Rückgängig:** Der letzte Eintrag kann gelöscht werden (mit Rückfrage),
-  solange danach mindestens ein Eintrag bleibt. Damit lassen sich
-  Fehl-Tipps und auch Endstatus korrigieren.
+  solange danach mindestens ein Eintrag bleibt.
 
-**Nachfassen-Vorschlag:** Beim Wechsel auf „Beworben“ wird `nachfassenAm`
-auf Wechseldatum + 14 Tage gesetzt, **nur wenn** es leer ist. Der Wert ist
-danach frei änderbar.
+**Nachfassen-Automatik** (ohne Zusatzfeld, über Wertvergleich):
 
-### 2.7 Übersicht
+- *Setzen:* Beim Wechsel auf „Beworben“ wird `nachfassenAm` auf
+  Wechseldatum + 14 Tage gesetzt, **nur wenn** es leer ist.
+- *Rückgängig von „Beworben“:* Ist `nachfassenAm` noch genau
+  Beworben-Datum + 14 Tage (also unverändert automatisch), wird es auf
+  `null` gesetzt. Wurde es manuell geändert, bleibt es.
+- *Datum von „Beworben“ korrigieren:* Ist `nachfassenAm` noch genau
+  altes Datum + 14 Tage, wird es auf neues Datum + 14 Tage verschoben.
+  Sonst bleibt es.
+- Alle anderen Wechsel ändern `nachfassenAm` nicht.
+
+### 2.7 Übersicht (Phase 3)
 
 **Oberer Bereich „Termine“** – zwei Arten von Terminen:
 
 | Termin | Berücksichtigt bei Status | Fällig | Bald |
 |---|---|---|---|
-| `bewerbungsfrist` | nur **Gemerkt** | Frist ≤ heute | heute < Frist ≤ heute + 7 Tage |
-| `nachfassenAm` | alle **offenen** Status (nicht Abgelehnt, nicht Zurückgezogen) | Termin ≤ heute | heute < Termin ≤ heute + 3 Tage |
+| `bewerbungsfrist` | nur **Gemerkt** (also nicht mehr nach „Nicht weiterverfolgt“) | Frist ≤ heute | heute + 1 ≤ Frist ≤ heute + 7 Tage |
+| `nachfassenAm` | Beworben, Eingeladen, Gespräch geführt, Angebot, Keine Antwort (also offen, aber **nicht** Gemerkt) | Termin ≤ heute | heute + 1 ≤ Termin ≤ heute + 3 Tage |
 
 - Vergleich immer als lokale Kalendertage (keine Uhrzeit).
 - „Fällig“ steht vor „Bald“, innerhalb jeweils aufsteigend nach Datum.
 - Anzeige je Termin: Art, Titel – Firma, Datum und relative Angabe
-  („heute“, „seit 3 Tagen“, „in 2 Tagen“). Eine abgelaufene Bewerbungsfrist
-  heißt „Frist abgelaufen“ und bleibt sichtbar, bis Status oder Frist sich
-  ändert.
+  („heute“, „seit 3 Tagen“, „in 2 Tagen“). Eine Frist vor heute heißt
+  „Frist abgelaufen“ und bleibt sichtbar, bis Status oder Frist sich ändert.
 - Nachfasstermin direkt in der Übersicht:
   - **„Erledigt“** (abhaken) → `nachfassenAm = null`;
-  - **„Neu setzen“** → Schnellwahl „+7 Tage“, „+14 Tage“ oder Datum wählen.
+  - **„Neu setzen“** → Schnellwahl „+7 Tage“ oder „+14 Tage“
+    (jeweils **ab heute**) oder Datum wählen (≥ heute).
 - Keine Termine → „Keine fälligen Termine“.
 
 **Unterer Bereich „Stellen nach Status“**: Gruppen in der Reihenfolge der
 Statustabelle (Gemerkt, Beworben, Eingeladen, Gespräch geführt, Angebot,
-Keine Antwort, Abgelehnt, Zurückgezogen), jeweils mit Anzahl. Innerhalb einer
-Gruppe absteigend nach Datum des letzten Statuswechsels. Endstatus-Gruppen
-sind standardmäßig eingeklappt. Leere Gruppen werden ausgeblendet.
+Keine Antwort, Angebot angenommen, Abgelehnt, Zurückgezogen, Nicht
+weiterverfolgt), jeweils mit Anzahl. Innerhalb einer Gruppe absteigend nach
+Datum des letzten Statuswechsels. Die Gruppen „Abgelehnt“, „Zurückgezogen“
+und „Nicht weiterverfolgt“ sind standardmäßig eingeklappt. Leere Gruppen werden ausgeblendet.
 
-### 2.8 Backup
+### 2.8 Backup (Phase 3)
 
 **Export**
 
@@ -352,75 +472,157 @@ sind standardmäßig eingeklappt. Leere Gruppen werden ausgeblendet.
     daten: { profil, stellen, textbausteine } }
   ```
 
-- Nach dem Export: `einstellungen.letzterExport = jetzt`.
+- Nach dem Export: `einstellungen.letzterExport = exportiertAm`.
 - Anzeige: „Letzter Export vor X Tagen“ / „Letzter Export heute“ /
   „Noch nie exportiert“. Hervorgehoben, wenn noch nie oder vor mehr als
   14 Tagen exportiert wurde und mindestens eine Stelle existiert.
+- Hinweis bei der Exportfunktion: „Die Datei enthält alle deine
+  persönlichen Daten. Speichere sie nicht im Projektordner.“
 
 **Import**
 
 1. Datei wählen (`<input type="file" accept=".json,application/json">`).
-2. Prüfung (`pruefeImport`), bei jedem Fehler Abbruch mit verständlicher
-   Meldung und **ohne** Änderung der vorhandenen Daten:
-   - gültiges JSON, `app === "bewerbungs-app"`;
-   - `formatVersion` ist eine bekannte Version (aktuell nur 1);
-   - `daten.profil` Objekt, `daten.stellen` und `daten.textbausteine` Listen;
-   - jede Stelle: `id`, `url`, `titel`, `firma` nicht leer; `id` eindeutig;
-     `statusVerlauf` nicht leer, nur bekannte Statuswerte, gültige Daten
-     `JJJJ-MM-TT`, aufsteigend sortiert; Datumsfelder `null` oder gültig;
-   - jeder Textbaustein: `id`, `titel`, `text` vorhanden.
-3. **Zusammenfassung** vor dem Ersetzen: Exportdatum, Anzahl Stellen
-   (davon je Status), Anzahl Textbausteine, Profil vorhanden ja/nein –
-   gegenübergestellt mit den aktuellen Daten. Warnung: „Deine aktuellen
-   Daten werden vollständig ersetzt. Exportiere sie vorher, wenn du sie
-   behalten willst.“
+2. Prüfung (`pruefeImport`). Bei jedem Fehler Abbruch mit verständlicher
+   Meldung (welche Stelle/welcher Baustein, welches Feld, was falsch ist)
+   und **ohne** Änderung der vorhandenen Daten.
+
+   Grundregel: **Fehlt** ein optionales Feld, wird es mit dem
+   Standardwert ergänzt. **Ist es vorhanden, aber ungültig**, ist das ein
+   Fehler.
+
+   | Bereich | Prüfung |
+   |---|---|
+   | Datei | gültiges JSON; `app === "bewerbungs-app"`; `formatVersion === 1`; `exportiertAm` gültiger Zeitstempel |
+   | `daten` | `profil` Objekt; `stellen` und `textbausteine` Listen |
+   | Profil | Textfelder Text; `semester` ganze Zahl 1–30 oder `null`; `wunschStunden` ganze Zahl 1–40 oder `null`; `projekte` Liste; jedes Projekt mit nicht leerem `name`, übrige Felder Text |
+   | Stelle | `id` nicht leer und eindeutig; `url` besteht `pruefeUrl` und ist **unverändert** gültig (http/https mit Schema); `originalanzeigeUrl`, `bewerbungsUrl`, `kontaktQuelleUrl` jeweils `""` oder unverändert gültig wie `url`; `titel`, `firma` nicht leer; optionale Textfelder Text; `kontaktIstAllgemein` Boolean; Datumsfelder gültiges Datum oder `null`; `checkliste` (falls vorhanden) Objekt mit drei Booleans |
+   | Statusverlauf | nicht leer; nur bekannte Statuswerte; erster Eintrag `gemerkt`; jeder weitere ein erlaubter Übergang; gültige Daten, aufsteigend, keines nach heute |
+   | Duplikate | keine zwei Stellen mit gleicher normalisierter URL (2.2) |
+   | Textbaustein | `id` nicht leer und eindeutig; `titel`, `text` nicht leer |
+
+   Standardwerte für fehlende Felder: Text `""` (auch die drei
+   URL-Zusatzfelder und `anschreibenEntwurf`), Datum/Zahl `null`,
+   `kontaktIstAllgemein: false`, `projekte: []`, `checkliste` mit drei
+   `false`.
+3. **Zusammenfassung** vor dem Ersetzen, gegenübergestellt
+   „Aktuell → Aus Datei“: Exportdatum, Anzahl Stellen (davon je Status),
+   Anzahl Textbausteine, Profil ausgefüllt ja/nein (1.3). Warnung: „Deine
+   aktuellen Daten werden vollständig ersetzt. Exportiere sie vorher, wenn
+   du sie behalten willst.“
 4. Erst „Ersetzen“ überschreibt alles. „Abbrechen“ ändert nichts.
    Version 1 kennt kein Zusammenführen.
+5. Nach dem Ersetzen: `einstellungen.letzterExport = exportiertAm` der
+   Datei (der Stand entspricht genau diesem Export).
 
-Fehlende optionale Felder in einer Importdatei werden mit Standardwerten
-ergänzt (`""`, `null`, Checkliste `false`).
+### 2.9 Speicherfehler und Laden
 
-### 2.9 Speicherfehler
-
-Schlägt das Schreiben in `localStorage` fehl (z. B. Speicher voll, privater
-Modus), zeigt die App „Speichern fehlgeschlagen – bitte exportieren“ und
-behält die Eingabe im Formular.
+- Jede Änderung wird als **ein** `setItem` des Gesamtobjekts geschrieben.
+  Erfolgsmeldungen erscheinen erst, **nachdem** das Schreiben gelungen ist.
+- Schlägt das Schreiben fehl (Speicher voll, gesperrt, privater Modus):
+  - Der Zustand im Speicher der App wird auf den letzten erfolgreich
+    gespeicherten Stand zurückgesetzt.
+  - Formulareingaben (Neue Stelle, Detailansicht, Profil, Textbaustein)
+    bleiben im Formular stehen und können erneut gespeichert werden.
+  - Sofort-Aktionen (Checkliste, Statuswechsel, Nachfassen) werden in der
+    Anzeige zurückgenommen.
+  - Import: Der bisherige Bestand bleibt unverändert (das fehlgeschlagene
+    `setItem` ändert nichts).
+  - Meldung Phase 2: „Speichern fehlgeschlagen – die Änderung ist nicht
+    gespeichert. Bitte erneut versuchen.“ Ab Phase 3 zusätzlich: „Exportiere
+    deine Daten, um sie zu sichern.“
+- Beim Start: Ist `localStorage` nicht nutzbar, zeigt die App dauerhaft
+  das Banner „Speichern ist in diesem Browser nicht möglich – Eingaben gehen
+  beim Schließen verloren.“ Ist der gespeicherte Wert kein gültiges JSON,
+  überschreibt die App ihn **nicht**, sondern zeigt einen Fehler und bietet
+  „Rohdaten kopieren“ an.
 
 ---
 
 ## 3. Datenfluss und Datenschutz
 
-- **Alle Daten bleiben lokal im Browser** (`localStorage`). Kein Server,
-  kein Backend, keine Konten.
-- **Die App sendet nichts** an irgendeinen Dienst: keine `fetch`/XHR-Aufrufe,
-  keine Analyse- oder Tracking-Skripte, keine extern geladenen Schriften,
-  Bilder oder Bibliotheken (kein CDN). Absicherung per
+**Was die App tut – und was nicht**
+
+- **Speichern nur lokal** im Browser (`localStorage`). Kein Server, kein
+  Backend, keine Konten.
+- **Die App selbst sendet nichts** an irgendeinen Dienst: keine
+  `fetch`/XHR-Aufrufe, keine Analyse- oder Tracking-Skripte, keine extern
+  geladenen Schriften, Bilder oder Bibliotheken (kein CDN). Absicherung per
   Content-Security-Policy im `<head>`:
   `default-src 'self'; connect-src 'none'; img-src 'self' data:; form-action 'none'; base-uri 'none'`.
-- **Zwischenablage nur auf Tipp:** Lesen nur über „Aus Zwischenablage
-  einfügen“, Schreiben nur über „Kopieren“-Buttons. Kein automatisches
-  Kopieren oder Einfügen.
-- **Prompts:** Die App überträgt nichts an Claude/ChatGPT. Erst wenn ich den
-  kopierten Text selbst dort einfüge, verlassen Daten das Gerät. Die
-  Vorschau des Bewerbungs-Prompts weist darauf hin, dass er persönliche
-  Angaben enthält. Der Recherche-Prompt enthält bewusst keine Profildaten.
-- **Externe Links** (Stellen-URLs) öffnen in neuem Tab mit
-  `rel="noopener noreferrer"`.
-- **Export-Dateien** enthalten alle persönlichen Daten und gehören nicht ins
-  Repo (`.gitignore`).
+
+**Wege, auf denen Daten die App verlassen – nur durch eine Handlung von mir**
+
+| Handlung | Was passiert |
+|---|---|
+| „Kopieren“ (Prompt, Textbaustein) | Text liegt in der Systemzwischenablage; andere Apps können ihn dort lesen. Nur auf Tipp. |
+| Prompt bei Claude/ChatGPT einfügen | Erst dadurch gehen die Prompt-Inhalte an den jeweiligen Dienst. Die App überträgt nichts. |
+| Export | Schreibt eine Datei mit allen persönlichen Daten auf das Gerät. |
+| Link öffnen (Stelle, Originalanzeige, Bewerbung, Kontaktquelle) | Der Browser ruft die Zielwebsite auf (neuer Tab, `rel="noopener noreferrer"`, kein Referrer). |
+| „Aus Zwischenablage einfügen“ | Liest die Zwischenablage nur auf Tipp. |
+
+Der Recherche-Prompt enthält bewusst keine Profildaten.
+
+**Sichere Darstellung fremder Inhalte**
+
+- Alle gespeicherten oder importierten Texte (Titel, Firma, Anzeigentext,
+  Notizen, Textbausteine, Profil) werden ausschließlich über
+  `textContent` bzw. `value` ausgegeben – nie über `innerHTML` o. Ä.
+- Als klickbarer Link (`href`) wird nur eine URL gesetzt, die `pruefeUrl`
+  besteht (http/https). Das gilt auch nach einem Import.
+
+**Repo**
+
+- Echte Exporte und manuelle Testdaten werden **außerhalb** des
+  Projektordners abgelegt. Die `.gitignore` ignoriert zusätzlich alle
+  `*.json`-Dateien – **außer** unter `public/` (App-Dateien, die
+  veröffentlicht werden) und fiktiven Fixtures unter `tests/fixtures/`.
+  In `public/` wird eine JSON-Datei deshalb nicht automatisch
+  ausgeschlossen: Dort darf nie ein Export liegen.
+- Vor jeder Veröffentlichung wird der tatsächliche Inhalt von `public/`
+  geprüft (`.gitignore` bereinigt keinen Ordnerinhalt).
+
+**iPhone: Home-Bildschirm-App** (Entscheidung E2)
+
+- Safari kann den Speicher einer Website löschen, wenn sie 7 Tage nicht
+  benutzt wurde. **Zum Home-Bildschirm hinzugefügte Web-Apps sind davon
+  ausgenommen.**
+- Eine Home-Bildschirm-App hat aber einen **eigenen Speicher, getrennt
+  von Safari**. Was im Safari-Tab gespeichert wurde, ist in der
+  Home-Bildschirm-App nicht sichtbar und umgekehrt.
+- Daher: Die App wird auf dem iPhone **nur über das Home-Bildschirm-Symbol**
+  benutzt. Ein Wechsel zwischen Safari-Tab und Home-Bildschirm-App (oder
+  auf ein anderes Gerät) geht **nur per Export/Import** (2.8).
+- Umsetzung ab Phase 2: `public/manifest.webmanifest` mit
+  `"display": "standalone"`, Name und Symbol, dazu
+  `<meta name="apple-mobile-web-app-capable" content="yes">` und
+  `apple-touch-icon`, damit das Symbol als eigenständige App startet.
+- Hinweis-Banner, wenn die App auf einem iPhone im Safari-Tab läuft
+  (`navigator.standalone === false`): „Füge die App zum Home-Bildschirm
+  hinzu und nutze sie nur dort. Daten im Safari-Tab sind dort nicht
+  sichtbar und können nach 7 Tagen ohne Nutzung gelöscht werden.“ Das
+  Banner lässt sich ausblenden, erscheint aber beim nächsten Start erneut.
+- Ohne Service Worker (kommt erst mit der Offline-PWA, Abschnitt 7)
+  braucht der **Start** der App eine Internetverbindung; die gespeicherten
+  Daten bleiben davon unberührt.
+- Export aus der Home-Bildschirm-App: Wenn `navigator.canShare({ files })`
+  verfügbar ist, über das Teilen-Menü (z. B. „In Dateien sichern“), sonst
+  als Download-Link.
 
 **Bekannte Risiken**
 
-- Safari (iOS/macOS) kann `localStorage` einer Website löschen, wenn sie
-  7 Tage nicht benutzt wurde (gilt nicht für zum Home-Bildschirm
-  hinzugefügte Web-Apps). Gegenmaßnahmen: Export-Hinweis (2.8),
-  Empfehlung „Zum Home-Bildschirm“, `navigator.storage.persist()` anfragen,
-  wo verfügbar.
+- Daten im Safari-Tab (statt Home-Bildschirm-App) können nach 7 Tagen ohne
+  Nutzung gelöscht werden; Gegenmaßnahme: Banner oben,
+  Export-Hinweis (2.8), `navigator.storage.persist()` anfragen, wo
+  verfügbar.
+- Wird die Home-Bildschirm-App vom iPhone gelöscht, ist auch ihr Speicher
+  weg. Nur ein Export schützt davor.
 - Auf GitHub Pages teilen sich alle Projekte unter
   `<nutzer>.github.io` denselben Speicherbereich (Origin), z. B. mit dem
   Reisrechner. Deshalb eindeutiger Schlüssel `bewerbungsApp.*`; andere
   eigene Apps auf derselben Origin könnten die Daten technisch lesen.
 - Im privaten Modus gehen Daten beim Schließen verloren.
+- Unter `file://` funktionieren die Zwischenablage-Funktionen je nach
+  Browser nicht; dann greifen die Ausweichwege aus 2.1 und 2.4.
 
 ---
 
@@ -431,54 +633,108 @@ public/              ← nur dieser Ordner wird veröffentlicht
   index.html
   css/stil.css
   js/speicher.js     Laden/Speichern, Export/Import, Prüfung
-  js/url.js          normalisiereUrl, Duplikatsuche
+  js/url.js          pruefeUrl, normalisiereUrl, Duplikatsuche
   js/status.js       Statuswerte, Übergänge, Verlauf, Fälligkeit
   js/prompts.js      erzeugeBewerbungsPrompt, erzeugeRecherchePrompt
   js/ansichten.js    Darstellung und Ereignisse
   js/app.js          Start
 tests/
   tests.html         reine Funktionen im Browser prüfen, nur fiktive Daten
+  fixtures/          fiktive Import-Dateien
 docs/
   SPEC.md  HANDOFF.md
 ```
 
 Reine Logik (URL, Status, Fälligkeit, Prompts, Import-Prüfung) ist frei von
-DOM-Zugriffen, damit sie in `tests/tests.html` ohne Framework geprüft werden
-kann.
+DOM-Zugriffen und bekommt `heute` als Parameter, damit sie in
+`tests/tests.html` ohne Framework mit festem Datum geprüft werden kann.
 
 ---
 
 ## 5. Testfälle
 
-Alle Testdaten fiktiv. „Heute“ = Datum der Testausführung, hier als
-`2026-12-07` angenommen.
+Alle Testdaten fiktiv. **Fester Testtag: `heute = 2026-12-07`** (wird an
+die Logik übergeben; manuelle Tests in der Oberfläche passen die Daten
+relativ zum tatsächlichen Tag an). Spalte „Ph.“ = Phase, in der der Test
+zur Abnahme gehört.
 
-| # | Eingabe / Ausgangslage | Erwartetes Ergebnis |
-|---|---|---|
-| T1 | Neue Stelle: url `https://beispiel-firma.de/jobs/42`, titel „Werkstudent Datenanalyse“, firma „Beispiel GmbH“ → Speichern | Stelle gespeichert, Status Gemerkt mit Datum 2026-12-07, Checkliste alles `false`, erscheint in Gruppe „Gemerkt“. |
-| T2 | Neue Stelle mit url und titel, firma leer → Speichern | Nicht gespeichert, Fehlermeldung am Feld „Firma“, Eingaben bleiben im Formular. |
-| T3 | Neue Stelle mit url `kein link` | Nicht gespeichert, Meldung „Kein gültiger Link“. |
-| T4 | Neue Stelle mit url `beispiel-firma.de/jobs/7` (ohne Schema) | Gespeichert; Link funktioniert als `https://beispiel-firma.de/jobs/7`. |
-| T5 | T1 existiert. Neue Stelle mit url `https://WWW.Beispiel-Firma.de/jobs/42/?utm_source=linkedin&utm_medium=social` | Nicht gespeichert; Hinweis „schon gespeichert“ mit Link auf die Stelle aus T1. |
-| T6 | T1 existiert. Neue Stelle mit url `https://beispiel-firma.de/jobs/42?id=2` | Kein Duplikat (abweichender echter Parameter), wird gespeichert. |
-| T7 | `normalisiereUrl("http://beispiel.de/a/?b=2&a=1&fbclid=x#oben")` | `beispiel.de/a?a=1&b=2` (Schema ignoriert, Tracking/Fragment entfernt, Parameter sortiert). |
-| T8 | Stelle im Status Gemerkt, großer Button „Beworben“ getippt, Datum auf 2026-12-01 nachgetragen | Verlauf: Gemerkt (Anlagedatum), Beworben 2026-12-01; aktueller Status Beworben; `nachfassenAm` = 2026-12-15 (war leer). Nur möglich, wenn Anlagedatum ≤ 2026-12-01. |
-| T9 | Statuswechsel mit Datum 2026-12-10 (Zukunft) oder vor dem letzten Eintrag | Abgelehnt mit Fehlermeldung, Verlauf unverändert. |
-| T10 | Status Abgelehnt | Kein großer Button, keine Übergänge angeboten; nur „Letzten Schritt rückgängig“ verfügbar. |
-| T11 | Datum eines vorhandenen Verlaufseintrags korrigieren auf ein Datum nach dem nächsten Eintrag | Abgelehnt mit Fehlermeldung; gültige Korrektur wird gespeichert und in Übersicht angezeigt. |
-| T12 | Stelle Gemerkt mit `bewerbungsfrist` 2026-12-07 | Unter „Termine“ als fällig, „Frist heute“. Mit Frist 2026-12-12: „bald“, „in 5 Tagen“. Mit Frist 2026-12-20: nicht angezeigt. |
-| T13 | Stelle Beworben mit Frist 2026-12-01 | Frist wird nicht angezeigt (nur bei Gemerkt relevant). |
-| T14 | Stelle Beworben, `nachfassenAm` 2026-12-04 | Fällig, „seit 3 Tagen“. „Erledigt“ → Termin verschwindet, `nachfassenAm = null`. „+7 Tage“ → 2026-12-14, nicht mehr in „Termine“. |
-| T15 | Stelle Abgelehnt mit `nachfassenAm` 2026-12-01 | Nicht unter „Termine“. |
-| T16 | 3 Stellen, Profil, 2 Textbausteine → Export; in frischem Browserprofil (leer) importieren | Zusammenfassung zeigt 3 Stellen, 2 Textbausteine, Profil ja; nach „Ersetzen“ sind alle Felder, Checklisten und Verläufe identisch zum Original. |
-| T17 | Import einer beschädigten Datei (abgeschnittenes JSON) | Meldung „Datei ist kein gültiges JSON“, vorhandene Daten unverändert. |
-| T18 | Import einer gültigen JSON-Datei mit Stelle ohne `firma` bzw. mit Status `"unbekannt"` | Meldung nennt die betroffene Stelle und das Problem, keine Änderung. |
-| T19 | Import geprüft, Zusammenfassung angezeigt → „Abbrechen“ | Keine Änderung. |
-| T20 | Leeres Profil, Stelle ohne Anzeigentext und Motivation → „Bewerbungs-Prompt kopieren“ | Vorschau erscheint mit Warnungen „Profil ist leer“, „Kein Anzeigentext“, „Keine Motivation“; Felder als „(keine Angabe)“; Kopieren möglich; kopierter Text = Vorschautext. |
-| T21 | „Recherche-Prompt kopieren“ bei vollständigem Profil | Vorschau enthält Titel, Firma, Link und **keine** Profildaten. |
-| T22 | Profil, Checkliste und Textbaustein ändern → Seite neu laden | Alle Änderungen vorhanden. |
-| T23 | Export, danach Anzeige prüfen; Systemdatum +20 Tage | „Letzter Export heute“; später „vor 20 Tagen“, hervorgehoben. |
-| T24 | Netzwerk-Tab der Entwicklertools während kompletter Nutzung (Speichern, Prompts, Export/Import) | Keine Netzwerkanfragen außer dem Laden der eigenen App-Dateien. |
+### 5.1 Speichern, URL, Duplikate
+
+| # | Ph. | Eingabe / Ausgangslage | Erwartetes Ergebnis |
+|---|---|---|---|
+| T1a | 2 | Neue Stelle: url `https://beispiel-firma.de/jobs/42`, titel „Werkstudent Datenanalyse“, firma „Beispiel GmbH“ → Speichern | Gespeichert; `statusVerlauf = [{gemerkt, 2026-12-07}]`; Checkliste alles `false`; erscheint oben in der Stellenliste. |
+| T1b | 3 | wie T1a | Stelle erscheint in Übersichtsgruppe „Gemerkt“. |
+| T2 | 2 | Neue Stelle mit url und titel, firma leer → Speichern | Nicht gespeichert, Fehlermeldung am Feld „Firma“, Eingaben bleiben im Formular. |
+| T3 | 2 | url `kein link` bzw. `ftp://beispiel.de/x` | Nicht gespeichert, Meldung „Kein gültiger Link“. |
+| T4 | 2 | url `  beispiel-firma.de/jobs/7 ` (ohne Schema, mit Leerzeichen) | Gespeicherter Wert `stelle.url = "https://beispiel-firma.de/jobs/7"`; Link in der Detailansicht zeigt darauf; Recherche-Prompt enthält `Link: https://beispiel-firma.de/jobs/7`. |
+| T5 | 2 | T1a existiert. url `https://WWW.Beispiel-Firma.de/jobs/42/?utm_source=linkedin&utm_medium=social` | Nicht gespeichert; Hinweis „schon gespeichert“ mit Link auf T1a. |
+| T5b | 2 | T1a existiert. url `https://beispiel-firma.de/jobs/42?UTM_Source=x&FBCLID=y` | Duplikat (Trackingnamen ohne Groß-/Kleinschreibung). |
+| T5c | 2 | T1a existiert. url `https://beispiel-firma.de/Jobs/42` | **Kein** Duplikat (Pfad-Schreibweise zählt), wird gespeichert. |
+| T6 | 2 | T1a existiert. url `https://beispiel-firma.de/jobs/42?id=2` | Kein Duplikat (echter Parameter), wird gespeichert. |
+| T7 | 2 | `normalisiereUrl("http://beispiel.de/a/?b=2&a=1&fbclid=x#oben")` | `beispiel.de/a?a=1&b=2` |
+| T7b | 2 | `normalisiereUrl` für `http://beispiel.de:80/a`, `https://beispiel.de:443/a`, `https://beispiel.de:80/a`, `https://beispiel.de:8443/a` | `beispiel.de/a`, `beispiel.de/a`, `beispiel.de:80/a`, `beispiel.de:8443/a` |
+| T7c | 2 | Stelle A (`…/jobs/42`) und B (`…/jobs/43`) existieren. In A die URL auf `…/jobs/42?utm_source=x` ändern; danach in A die URL auf `…/jobs/43` ändern | Erste Änderung wird gespeichert (eigener Eintrag ausgenommen); zweite wird als Duplikat von B abgelehnt. |
+
+### 5.2 Detailansicht, Profil, Prompts, Checkliste, Textbausteine
+
+| # | Ph. | Eingabe / Ausgangslage | Erwartetes Ergebnis |
+|---|---|---|---|
+| T8 | 2 | Stelle anlegen → Seite neu laden → über Stellenliste öffnen → Motivation „Fiktive Motivation A“ eintragen, speichern → Bewerbungs-Prompt öffnen | Vorschau enthält „Fiktive Motivation A“. |
+| T8b | 2 | In der Detailansicht Motivation ändern, **nicht** speichern, Prompt-Button tippen | Rückfrage „Erst speichern?“; „Abbrechen“ öffnet keine Vorschau. Beim Verlassen der Ansicht: „Änderungen verwerfen?“. |
+| T9 | 2 | Leeres Profil, Stelle ohne Anzeigentext und Motivation → „Bewerbungs-Prompt kopieren“ | Warnungen genau: „Profil ist leer“, „Kein Anzeigentext“, „Keine Motivation“ (keine Projekt-Warnung); Felder `(keine Angabe)`; Zeile `Projekte: (keine Angabe)`; Kopieren möglich; kopierter Text = Vorschautext. |
+| T9b | 2 | Profil mit nur Studiengang, keine Projekte, Anzeigentext und Motivation vorhanden | Genau eine Warnung „Keine Projekte im Profil“. |
+| T10 | 2 | „Recherche-Prompt kopieren“ bei vollständigem Profil | Vorschau enthält Titel, Firma, Link, das Antwortformat mit den fünf Zeilen (Originalanzeige, Bewerbungslink, Kontakt, Kontakt ist allgemein, Quelle für den Kontakt) und **keine** Profildaten; kopierter Text = Vorschautext. |
+| T10b | 2 | App per `file://` geöffnet (oder Zwischenablage-Berechtigung verweigert): „Aus Zwischenablage einfügen“ und „Kopieren“ tippen | Hinweis „Bitte Link manuell einfügen“ + Fokus im Link-Feld; bzw. Hinweis „Text markieren und manuell kopieren“ + Textfeld vollständig markiert. Keine Fehlermeldung in der Konsole, die die App blockiert. |
+| T10c | 2 | Recherche-Felder: `bewerbungsUrl = "kein link"` → Speichern; danach `bewerbungsUrl = "beispiel-firma.de/bewerben"`, `kontakt = "karriere@beispiel-firma.de"`, `kontaktIstAllgemein = true`, `kontaktQuelleUrl = "https://beispiel-firma.de/karriere"` → Speichern | Erst Fehlermeldung am Feld, nichts gespeichert; dann gespeichert mit `bewerbungsUrl = "https://beispiel-firma.de/bewerben"`; alle drei Links klickbar; Bewerbungs-Prompt enthält `karriere@beispiel-firma.de (allgemeiner Kontakt – bitte neutrale Anrede verwenden)`. |
+| T10d | 2 | Wie T10c, aber `kontakt = "Maria Beispiel, HR"`, `kontaktIstAllgemein = false`; danach `kontakt` leeren | Prompt-Zeile `Maria Beispiel, HR (bestimmte Person – bitte persönlich anreden)`; nach dem Leeren `(keine Angabe – bitte neutrale Anrede verwenden)`. Keine Recherche-URL im Bewerbungs-Prompt. |
+| T10e | 2 | Fiktiven Anschreiben-Entwurf (mehrere Absätze) in `anschreibenEntwurf` einfügen → Speichern → Seite neu laden → Text ändern → Speichern → „Entwurf kopieren“ | Entwurf samt Absätzen nach dem Neuladen vorhanden; Änderung gespeichert; kopierter Text = Feldinhalt. |
+| T11 | 2 | Profil (inkl. Projekt), Checkliste einer Stelle und einen Textbaustein ändern → Seite neu laden | Alle Änderungen vorhanden. |
+| T11b | 2 | Fiktiver Titel `<b>Test</b><img src=x onerror=alert(1)>` speichern, in Liste, Detailansicht und Prompt-Vorschau ansehen | Text erscheint wörtlich, nichts wird als HTML ausgeführt, kein Alert. |
+| T11c | 2 | `localStorage.setItem` per Entwicklertools so überschreiben, dass es einen Fehler wirft; dann Stelle speichern und Checklistenpunkt tippen | Meldung „Speichern fehlgeschlagen …“; keine Erfolgsmeldung; Formulareingaben bleiben stehen; Checkliste zeigt wieder den alten Wert; nach Wiederherstellen von `setItem` gelingt erneutes Speichern. |
+| T11e | 2 | App auf dem iPhone im Safari-Tab öffnen; dann über „Zum Home-Bildschirm“ hinzufügen und über das Symbol starten | Im Safari-Tab erscheint das Home-Bildschirm-Banner; über das Symbol startet die App ohne Safari-Leiste und ohne Banner, mit leerem eigenem Speicher. |
+| T11d | 2 | Netzwerk-Tab der Entwicklertools während: Stelle speichern, Detail bearbeiten, Profil, beide Prompts, Textbaustein kopieren | Keine Netzwerkanfragen außer dem Laden der eigenen App-Dateien. |
+
+### 5.3 Status
+
+| # | Ph. | Eingabe / Ausgangslage | Erwartetes Ergebnis |
+|---|---|---|---|
+| T12 | 3 | Stelle mit Verlauf `[{gemerkt, 2026-11-25}]`, `nachfassenAm = null`. Großer Button „Beworben“, Datum 2026-12-01 nachgetragen | Verlauf `[gemerkt 2026-11-25, beworben 2026-12-01]`; aktueller Status Beworben; `nachfassenAm = 2026-12-15`; Stelle steht in Gruppe „Beworben“. |
+| T13 | 3 | Ausgangslage nach T12: Wechsel mit Datum 2026-12-10 (Zukunft) bzw. 2026-11-30 (vor letztem Eintrag) | Jeweils Fehlermeldung, Verlauf unverändert. |
+| T14 | 3 | Status Abgelehnt | Kein großer Button, keine Statuswechsel angeboten; „Letzten Schritt rückgängig“ verfügbar; Datumskorrektur im Verlauf weiterhin möglich. |
+| T15a | 3 | Verlauf `[gemerkt 2026-11-25, beworben 2026-12-01, eingeladen 2026-12-04]`: Datum von „beworben“ auf 2026-12-05 korrigieren | Fehlermeldung (nach nächstem Eintrag), nichts geändert. |
+| T15b | 3 | Gleiche Ausgangslage, `nachfassenAm = 2026-12-15`: Datum von „beworben“ auf 2026-12-02 korrigieren | Gespeichert; Verlauf zeigt 2026-12-02; `nachfassenAm = 2026-12-16`. |
+| T16 | 3 | Nach T12 „Rückgängig“ | Verlauf `[gemerkt 2026-11-25]`, Status Gemerkt, `nachfassenAm = null`, kein Nachfasstermin in „Termine“. |
+| T16b | 3 | Nach T12 `nachfassenAm` manuell auf 2026-12-20, dann „Rückgängig“ | `nachfassenAm` bleibt 2026-12-20; wird nicht unter „Termine“ angezeigt (Status Gemerkt). |
+| T17 | 3 | Status Gespräch geführt → „Eingeladen“ wählen | Erlaubt (weitere Runde), Verlauf ergänzt. |
+| T17b | 3 | Status Eingeladen | „Beworben“ und „Gemerkt“ werden nicht angeboten; `pruefeUebergang("eingeladen","beworben")` = nicht erlaubt. |
+| T17c | 3 | Status Angebot → großer Button „Angebot angenommen“ | Endstatus, Stelle in Gruppe „Angebot angenommen“, ihr Nachfasstermin erscheint nicht mehr unter „Termine“. |
+| T17d | 3 | Stelle Gemerkt seit 2026-12-01, Frist 2026-12-09 (steht unter „Termine“ als bald) → „Anderer Status …“ | Angeboten werden genau „Beworben“ (großer Button) und „Nicht weiterverfolgt“; „Zurückgezogen“ fehlt. |
+| T17e | 3 | Wie T17d → „Nicht weiterverfolgt“ am 2026-12-07 | Verlauf `[gemerkt 2026-12-01, nichtWeiterverfolgt 2026-12-07]`; Frist verschwindet aus „Termine“; Stelle in eingeklappter Gruppe „Nicht weiterverfolgt“, Verlauf und alle Felder bleiben erhalten; keine weiteren Statuswechsel angeboten; „Rückgängig“ stellt Gemerkt wieder her und die Frist erscheint wieder. |
+
+### 5.4 Termine
+
+| # | Ph. | Eingabe / Ausgangslage | Erwartetes Ergebnis |
+|---|---|---|---|
+| T18 | 3 | Stelle Gemerkt, Frist 2026-12-07 / 2026-12-06 / 2026-12-14 / 2026-12-15 | fällig „Frist heute“ / fällig „Frist abgelaufen“ / bald „in 7 Tagen“ / nicht angezeigt. |
+| T19 | 3 | Stelle Beworben, Frist 2026-12-01 | Frist nicht angezeigt (nur bei Gemerkt). |
+| T20 | 3 | Stelle Beworben, `nachfassenAm` 2026-12-10 / 2026-12-11 | bald „in 3 Tagen“ / nicht angezeigt. |
+| T21a | 3 | Stelle Beworben, `nachfassenAm` 2026-12-04 → „Erledigt“ | Vorher fällig „seit 3 Tagen“; danach `nachfassenAm = null`, Termin verschwindet. |
+| T21b | 3 | Gleiche Ausgangslage wie T21a (unabhängig) → „Neu setzen: +7 Tage“ | `nachfassenAm = 2026-12-14`, nicht mehr unter „Termine“. |
+| T22 | 3 | Stelle Abgelehnt bzw. Gemerkt mit `nachfassenAm` 2026-12-01 | Nicht unter „Termine“. |
+
+### 5.5 Backup
+
+| # | Ph. | Eingabe / Ausgangslage | Erwartetes Ergebnis |
+|---|---|---|---|
+| T23 | 3 | 3 Stellen (Status Gemerkt, Beworben, Abgelehnt), ausgefülltes Profil, 2 Textbausteine → Export | Datei `bewerbungen-export-2026-12-07.json`; `letzterExport = exportiertAm`; Anzeige „Letzter Export heute“. |
+| T24 | 3 | Datei aus T23 in frischem Browserprofil (leer) importieren | Zusammenfassung „Aktuell: 0 Stellen, 0 Bausteine, Profil leer → Datei: 3 Stellen (1 Gemerkt, 1 Beworben, 1 Abgelehnt), 2 Bausteine, Profil ausgefüllt, Exportdatum“. Nach „Ersetzen“ sind alle Felder, Checklisten und Verläufe identisch zum Original; `letzterExport` = `exportiertAm` der Datei. |
+| T24b | 3 | Datei aus T23 in ein Profil mit 1 anderer Stelle importieren → Ersetzen | Danach genau die 3 Stellen aus der Datei; die vorherige Stelle ist weg. |
+| T25 | 3 | Abgeschnittene JSON-Datei importieren | „Datei ist kein gültiges JSON“, Daten unverändert. |
+| T26 | 3 | Gültiges JSON mit: Stelle ohne `firma` / Status `"unbekannt"` / Verlauf beginnt mit `angebot` / `url: "javascript:alert(1)"` / Datum `2026-02-30` / doppelte Baustein-ID / zwei Stellen mit gleicher normalisierter URL / `semester: 0` / `checkliste.lebenslaufAktuell: "ja"` / `bewerbungsUrl: "javascript:alert(1)"` / `kontaktIstAllgemein: "ja"` / Verlauf `gemerkt → zurueckgezogen` | Jeweils Meldung mit betroffenem Eintrag und Feld, Daten unverändert. |
+| T27 | 3 | Gültige Datei, in der einer Stelle `notizen`, `nachfassenAm`, `checkliste`, `originalanzeigeUrl`, `bewerbungsUrl`, `kontakt`, `kontaktQuelleUrl`, `kontaktIstAllgemein` und `anschreibenEntwurf` fehlen | Import möglich; danach Textfelder `""`, `nachfassenAm = null`, `kontaktIstAllgemein = false`, `checkliste` drei `false`. |
+| T28 | 3 | Import geprüft, Zusammenfassung angezeigt → „Abbrechen“ | Keine Änderung. |
+| T29 | 3 | Mindestens 1 Stelle, Export am 2026-12-07; Anzeige mit `heute = 2026-12-21` und `heute = 2026-12-22` | „vor 14 Tagen“ nicht hervorgehoben / „vor 15 Tagen“ hervorgehoben. Ohne jeden Export: „Noch nie exportiert“, hervorgehoben. |
+| T30 | 3 | Netzwerk-Tab während Statuswechsel, Export und Import | Keine Netzwerkanfragen. |
 
 ---
 
@@ -488,31 +744,74 @@ Alle Testdaten fiktiv. „Heute“ = Datum der Testausführung, hier als
 
 - [ ] Eine Stelle lässt sich auf dem iPhone in ca. 15 Sekunden speichern
       (Link aus Zwischenablage, Titel, Firma, Speichern).
-- [ ] Duplikate werden gemäß 2.2 erkannt (T5–T7).
+- [ ] Ungültige Eingaben werden abgewiesen, gespeicherte URL wie
+      spezifiziert (T2–T4).
+- [ ] Duplikate werden gemäß 2.2 erkannt, auch beim Bearbeiten (T5–T7c).
+- [ ] Gespeicherte Stellen lassen sich nach dem Neuladen wieder öffnen,
+      bearbeiten und im Prompt verwenden (T8, T8b).
 - [ ] Beide Prompts lassen sich mit Vorschau vollständig kopieren; der
-      kopierte Text entspricht exakt der Vorschau (T20, T21).
+      kopierte Text entspricht exakt der Vorschau; Ausweichweg ohne
+      Zwischenablage funktioniert (T9–T10b).
 - [ ] Profil, Checkliste und Textbausteine bleiben nach dem Neuladen
-      erhalten (T22).
-- [ ] Keine Netzwerkanfragen an fremde Dienste (T24).
+      erhalten (T11).
+- [ ] Fremde Inhalte werden nie als HTML ausgeführt (T11b); Speicherfehler
+      verlieren keine Eingaben (T11c).
+- [ ] Recherche-Felder und Anschreiben-Entwurf werden geprüft, gespeichert
+      und im Prompt korrekt verwendet (T10c–T10e).
+- [ ] Keine Netzwerkanfragen an fremde Dienste (T11d).
+- [ ] **Praxistest A1** (unten) bestanden.
+
+**Praxistest A1 – echter Ablauf über zwei Tage** (manuell, auf dem iPhone
+in der Home-Bildschirm-App):
+
+1. Tag 1: Eine **echte** Stelle in ca. 15 Sekunden speichern
+   (Link aus Zwischenablage, Titel, Firma).
+2. Recherche-Prompt kopieren, in Claude/ChatGPT mit Websuche ausführen und
+   das Ergebnis in `originalanzeigeUrl`, `bewerbungsUrl`, `kontakt`,
+   `kontaktQuelleUrl`, `kontaktIstAllgemein` eintragen; speichern.
+3. Anzeigentext und Motivation ergänzen, Bewerbungs-Prompt erzeugen und
+   kopieren, in Claude/ChatGPT ausführen.
+4. Den erhaltenen Anschreiben-Entwurf in `anschreibenEntwurf` einfügen
+   und speichern. App schließen.
+5. Tag 2: App über das Home-Bildschirm-Symbol öffnen, Stelle über die
+   Stellenliste finden, Entwurf weiterbearbeiten, speichern, Seite neu
+   laden – alle Angaben und die Änderung sind vorhanden.
+
+Bestanden, wenn alle Schritte ohne Datenverlust und ohne Umweg gelingen.
+Die echten Daten bleiben ausschließlich auf dem iPhone: In `HANDOFF.md`
+wird nur „A1 bestanden/nicht bestanden“ mit Datum und ggf. dem Problem
+(ohne Firmen-, Stellen- oder Personendaten) vermerkt.
 
 ### Phase 3 – Status, Übersicht und Backup (Version 1)
 
 - [ ] Ein Tipp auf „Beworben“ ergänzt den Verlauf und aktualisiert die
-      Übersicht (T8).
+      Übersicht (T1b, T12).
+- [ ] Übergänge, Nachtragen, Korrigieren und Rückgängig verhalten sich wie
+      spezifiziert, inkl. „Nicht weiterverfolgt“ (T13–T17e).
 - [ ] Nachgetragene Daten und fällige Nachfasstermine werden korrekt
-      angezeigt (T8, T11, T12–T15).
+      angezeigt, inkl. Grenzen (T18–T22).
 - [ ] Ein Export lässt sich in einem frischen Browserprofil vollständig
-      wiederherstellen (T16); beschädigte Dateien ändern nichts (T17, T18).
-- [ ] „Letzter Export vor X Tagen“ wird angezeigt (T23).
+      wiederherstellen (T23, T24); fehlerhafte Dateien ändern nichts
+      (T25, T26).
+- [ ] „Letzter Export vor X Tagen“ wird korrekt angezeigt (T29).
+- [ ] Keine Netzwerkanfragen (T30).
 
 ---
 
 ## 7. Spätere Erweiterungen (nicht Version 1)
 
-- **Offline-PWA:** Web-App-Manifest und Service Worker, Installation auf
-  dem Home-Bildschirm, vollständige Offline-Nutzung (verringert zugleich das
-  Safari-Löschrisiko).
+- **Offline-PWA:** Service Worker für vollständige Offline-Nutzung inkl.
+  App-Start ohne Netz. (Manifest und Home-Bildschirm-Betrieb gibt es schon
+  ab Phase 2, siehe 3.)
+- **Automatische Recherche:** Die App sucht Originalanzeige, Bewerbungslink
+  und Kontakt selbst und füllt die Recherche-Felder vor. Benötigt einen
+  Such- oder KI-Dienst und damit Netzwerkzugriff, Schlüssel oder ein
+  Backend – widerspricht den Regeln von Version 1 und braucht vorher eine
+  eigene Entscheidung (siehe E1).
 - **Statistiken:**
+  - Als *abgeschickte Bewerbung* zählt jede Stelle mit einem Eintrag
+    „Beworben“ im Verlauf. Stellen, die nur Gemerkt → Nicht weiterverfolgt
+    durchlaufen haben, zählen nicht.
   - *Rücklaufquote* = Bewerbungen mit inhaltlicher Antwort (Eingeladen,
     Abgelehnt, Angebot) ÷ abgeschickte Bewerbungen. Eingangsbestätigungen
     zählen **nicht** als Antwort.
@@ -522,3 +821,14 @@ Alle Testdaten fiktiv. „Heute“ = Datum der Testausführung, hier als
     Eingeladen/Abgelehnt/Angebot (Median und Spanne).
 - **Gerätesynchronisierung** zwischen iPhone und Desktop – ohne eigenen
   Server, Ansatz noch offen (z. B. Export/Import über Dateien-App).
+
+---
+
+## 8. Entscheidungen
+
+| # | Datum | Entscheidung | Begründung |
+|---|---|---|---|
+| E1 | 2026-12-07 | **Recherche in Version 1 manuell per Prompt.** Die App erzeugt den Recherche-Prompt (2.4.2); ich führe ihn in Claude/ChatGPT mit Websuche aus und trage das Ergebnis von Hand in die Recherche-Felder ein. Eine automatische Suche kommt frühestens als spätere Erweiterung (7). | Kein Server, keine externen Dienste, keine API-Schlüssel; die Quelle jeder Angabe prüfe ich selbst. |
+| E2 | 2026-12-07 | **iPhone-Nutzung nur als Home-Bildschirm-App.** Wechsel zwischen Safari-Tab, Home-Bildschirm-App und anderen Geräten nur per Export/Import. | Home-Bildschirm-Apps sind von der 7-Tage-Löschung ausgenommen, haben aber einen eigenen, von Safari getrennten Speicher. |
+| E3 | 2026-12-07 | **Status „Nicht weiterverfolgt“** als eigener Endstatus für gemerkte Stellen; „Zurückgezogen“ ist nur nach einer Bewerbung möglich. | Saubere Trennung zwischen „nie beworben“ und „Bewerbung beendet“, wichtig für Termine und spätere Statistiken. |
+| E4 | 2026-12-07 | **Getrennte Recherche-Felder** (`originalanzeigeUrl`, `bewerbungsUrl`, `kontakt`, `kontaktQuelleUrl`, `kontaktIstAllgemein`) statt der Freitextfelder `ansprechperson` und `bewerbungsweg`. | Links sind klickbar und prüfbar, die Quelle des Kontakts ist belegt, und der Bewerbungs-Prompt kann die Anrede korrekt wählen. |
