@@ -1,0 +1,20 @@
+# Umgebungen und Geheimnisse
+.env*
+venv/
+.venv/
+*.pem
+*.key
+
+# Build- und Werkzeugreste
+__pycache__/
+node_modules/
+*.log
+.DS_Store
+
+# Lokale Claude-Einstellungen
+.claude/settings.local.json
+
+# Daten-Exporte der App (persönliche Daten!)
+bewerbungen-export*.json
+*-export*.json
+/*.json
