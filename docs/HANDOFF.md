@@ -1,7 +1,7 @@
 # Handoff
 
-Stand: 2026-12-08 · Phase 2 gebaut, nach vier Reviews korrigiert (Branch
-`phase-2`, noch nicht committet), wartet auf Praxistest A1
+Stand: 2026-12-08 · Phase 2 veröffentlicht unter
+https://cybe317.github.io/bewerbungsapp/ · wartet auf Praxistest A1
 
 ## Erledigt
 - Phase 1: SPEC (Revision 3), `AGENTS.md`, `CLAUDE.md`, `.gitignore`,
@@ -95,17 +95,37 @@ Stand: 2026-12-08 · Phase 2 gebaut, nach vier Reviews korrigiert (Branch
   `public/` enthält nur App-Dateien (13 Dateien, keine JSON-Datei, keine
   externen Adressen, keine persönlichen Daten).
 
+- Veröffentlichung (2026-12-08):
+  - `phase-2` in `main` gemergt (Fast-Forward); Workflow
+    `.github/workflows/pages.yml` lädt nur `public/` hoch und
+    veröffentlicht es (Umgebung `github-pages`).
+  - Historie vor dem Push bereinigt: Vorname in `docs/HANDOFF.md` neutral
+    ersetzt, Autor-E-Mail auf `cybe317@example.invalid` umgeschrieben;
+    `user.email` dieses Repos entsprechend gesetzt.
+  - `main` nach `https://github.com/cybe317/bewerbungsapp.git` gepusht
+    (ohne Force). Erster Lauf scheiterte, weil Pages noch nicht auf
+    „GitHub Actions“ stand; nach dem Umstellen lief der Neustart durch.
+  - Live geprüft: nur Dateien aus `public/` erreichbar (docs/, tests/,
+    AGENTS.md → 404), ausgelieferte Dateien identisch mit dem Repo,
+    fiktive Stelle speicherbar, keine fremden Anfragen, keine
+    Konsolenfehler; Testdaten gelöscht.
+
 ## Offen
 - **Praxistest A1** auf dem iPhone (Home-Bildschirm-App, echte Stelle über
   zwei Tage) – nur der Nutzer selbst; hier nur „bestanden/nicht bestanden“ vermerken.
 - T11e (Home-Bildschirm-Banner/Start) und „15 Sekunden“ nur auf echtem
   iPhone prüfbar.
 - Erneutes Review durch Codex nach den Korrekturen.
-- Commit auf `phase-2` (wartet auf Freigabe des Nutzers), danach Phase 3.
+- Danach Phase 3 (auf einem neuen Branch).
+- Optional: Actions im Workflow auf Node-24-Versionen anheben (GitHub
+  warnt, dass `checkout@v4`, `deploy-pages@v4`, `upload-artifact@v4` noch
+  Node 20 nutzen; läuft derzeit trotzdem).
 
 ## Bekannte Probleme / Hinweise
-- Für das iPhone braucht die App eine Adresse (später GitHub Pages);
-  „Zum Home-Bildschirm“ geht nicht mit einer lokalen Datei.
+- iPhone: https://cybe317.github.io/bewerbungsapp/ in Safari öffnen und
+  „Zum Home-Bildschirm“ wählen; mit einer lokalen Datei geht das nicht.
+- Das Repo ist öffentlich: Code, SPEC und HANDOFF sind für alle lesbar.
+  Persönliche Daten liegen nur lokal im Browser.
 - Start per Doppelklick (`file://`): in Chrome laut Codex funktionsfähig;
   andere Browser ungeprüft.
 - Projekt ohne Namen: Die App zeigt einen Fehler am Feld, statt das
