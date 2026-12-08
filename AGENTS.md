@@ -43,13 +43,16 @@ fragen, nicht raten.
 - Zwischenablage nur auf ausdrücklichen Tipp lesen oder schreiben.
 
 ## Rollen
-- **Claude Code** baut.
-- **Codex** reviewt gegen `docs/SPEC.md` und die Abnahmekriterien
+- **Codex** baut.
+- **Claude Code** prüft gegen `docs/SPEC.md` und die Abnahmekriterien
   (Abschnitt 6).
 
 ## Übergabe
 - Nach jeder Aufgabe `docs/HANDOFF.md` aktualisieren: erledigt, offen,
   bekannte Probleme.
+- Codex und Claude Code ergänzen nach jeder Änderung an Code, Tests, SPEC,
+  Workflow, Konfiguration oder Dokumentation einen eigenen Eintrag in
+  `docs/AENDERUNGEN.md`, neueste zuerst. Das gilt auch für kleine Korrekturen.
 
 ## Freigaben
 - **Nie ohne ausdrückliche Freigabe pushen oder veröffentlichen**

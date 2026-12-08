@@ -19,7 +19,8 @@ function istGueltigesDatum(wert) {
 }
 
 function istGueltigerZeitstempel(wert) {
-  return typeof wert === "string" && wert.includes("T") && !Number.isNaN(Date.parse(wert));
+  if (typeof wert !== "string" || !/^\d{4}-\d{2}-\d{2}T(?:[01]\d|2[0-3]):[0-5]\d:[0-5]\d(?:\.\d+)?(?:Z|[+-]\d{2}:\d{2})$/.test(wert)) return false;
+  return istGueltigesDatum(wert.slice(0, 10)) && Number.isFinite(Date.parse(wert));
 }
 
 /* "2026-12-07" → "07.12.2026" für die Anzeige. */

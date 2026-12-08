@@ -77,7 +77,7 @@ function sperreBedienung(gesperrt) {
 let speichertGerade = false;
 const WARTETEXT = "Wird gespeichert – wartet auf ein anderes Fenster der App …";
 
-async function aendereOderMelde(fn, erfolgsText) {
+async function aendereOderMelde(fn, erfolgsText, importBestaetigt = false) {
   if (speichertGerade) return false;
   speichertGerade = true;
   const fokus = document.activeElement;
@@ -87,7 +87,7 @@ async function aendereOderMelde(fn, erfolgsText) {
   const warteHinweis = setTimeout(() => zeigeMeldung(WARTETEXT), 500);
   let ergebnis;
   try {
-    ergebnis = await datenspeicher.aendere(fn);
+    ergebnis = await datenspeicher.aendere(fn, importBestaetigt);
   } finally {
     clearTimeout(warteHinweis);
     speichertGerade = false;
@@ -257,7 +257,7 @@ async function kopiereMitAusweichweg(titel, text) {
 function duplikatHinweis(duplikat) {
   return el("div", { klasse: "kasten warnung" },
     el("p", { text: "Diese Stelle hast du schon gespeichert:" }),
-    el("a", { href: "#/stelle/" + duplikat.id, text: stellenName(duplikat) })
+    el("a", { href: "#/stelle/" + encodeURIComponent(duplikat.id), text: stellenName(duplikat) + ", " + statusName(aktuellerStatus(duplikat)) })
   );
 }
 
@@ -308,7 +308,7 @@ function ansichtNeu() {
     setzeUngespeichert(false);
     ergebnis.append(el("div", { klasse: "kasten erfolg" },
       el("p", { text: bestaetigung("Gespeichert: " + stellenName(stelle), { nurSitzung: nurSitzung() }) }),
-      el("a", { href: "#/stelle/" + stelle.id, text: "Details ergänzen" })
+      el("a", { href: "#/stelle/" + encodeURIComponent(stelle.id), text: "Details ergänzen" })
     ));
   });
 
@@ -319,29 +319,13 @@ function ansichtNeu() {
   );
 }
 
-/* ---- Ansicht: Stellenliste (SPEC 2.1a, Phase 2) ---- */
-
-function ansichtListe() {
-  const stellen = stellenNeuesteZuerst(datenspeicher.lesen().stellen);
-  const inhalt = stellen.length === 0
-    ? el("p", { klasse: "leer" }, "Noch keine Stellen gespeichert. ", el("a", { href: "#/neu", text: "Neue Stelle" }))
-    : el("ul", { klasse: "liste" }, stellen.map((s) =>
-      el("li", {}, el("a", { href: "#/stelle/" + s.id },
-        el("strong", { text: s.titel }),
-        el("span", { text: s.firma }),
-        el("small", { text: "gemerkt am " + anzeigeDatum(anlagedatum(s)) })
-      ))
-    ));
-  return el("section", {}, el("h1", { text: "Stellen (" + stellen.length + ")" }), inhalt);
-}
-
 /* ---- Ansicht: Stelle (SPEC 2.1a, 2.4, 2.5) ---- */
 
 function ansichtStelle(id) {
   const stelle = datenspeicher.lesen().stellen.find((s) => s.id === id);
   if (!stelle) {
     return el("section", {}, el("h1", { text: "Stelle nicht gefunden" }),
-      el("a", { href: "#/stellen", text: "Zur Stellenliste" }));
+      el("a", { href: "#/stellen", text: "Zur Übersicht" }));
   }
 
   const ergebnis = el("div", { klasse: "ergebnis", "aria-live": "polite" });
@@ -351,6 +335,7 @@ function ansichtStelle(id) {
     const felder = STELLEN_FELDER.filter((f) => f.gruppe === gruppe);
     formular.append(el("fieldset", {},
       el("legend", { text: gruppe }),
+      gruppe === "Recherche" ? rechercheEinfuegen(formular) : null,
       felder.map((f) => {
         const element = feldElement(f, stelle[f.name], "stelle");
         if (f.typ === "url") {
@@ -383,10 +368,12 @@ function ansichtStelle(id) {
   formular.addEventListener("input", () => setzeUngespeichert(true));
   formular.addEventListener("change", () => setzeUngespeichert(true));
 
+  const ausgangswerte = leseFormular(STELLEN_FELDER, formular);
+
   async function speichern() {
     ergebnis.replaceChildren();
     const aktuell = datenspeicher.lesen();
-    const pruefung = pruefeStelle(STELLEN_FELDER, leseFormular(STELLEN_FELDER, formular), aktuell.stellen, id);
+    const pruefung = pruefeDetailaenderungen(ausgangswerte, leseFormular(STELLEN_FELDER, formular), aktuell.stellen, id);
     zeigeFeldfehler(formular, pruefung.fehler);
     if (pruefung.duplikat) {
       ergebnis.append(duplikatHinweis(pruefung.duplikat));
@@ -398,7 +385,7 @@ function ansichtStelle(id) {
       const s = d.stellen.find((x) => x.id === id);
       if (!s) return false;
       /* Manuell geänderter Nachfasstermin ist kein Vorschlag mehr (SPEC 2.6). */
-      if (s.nachfassenAm !== pruefung.werte.nachfassenAm) s.nachfassenAutomatisch = false;
+      if ("nachfassenAm" in pruefung.werte) s.nachfassenAutomatisch = false;
       Object.assign(s, pruefung.werte);
     }, "Gespeichert");
     if (!ok) return false;
@@ -472,9 +459,10 @@ function ansichtStelle(id) {
   const quelle = externerLink(stelle.url, "Anzeige öffnen");
 
   return el("section", {},
-    el("p", {}, el("a", { href: "#/stellen", text: "← Stellen" })),
+    el("p", {}, el("a", { href: "#/stellen", text: "← Übersicht" })),
     el("h1", { text: stelle.titel }),
     el("p", { klasse: "unterzeile" }, stelle.firma, quelle ? " · " : "", quelle),
+    statusBereich(stelle),
     promptKnoepfe,
     checkliste,
     ergebnis,

@@ -74,7 +74,7 @@ function erzeugeWarteschlange() {
    gelten nur bis zum Schließen) | "gesperrt" (gespeicherte Daten
    beschädigt: nichts überschreiben). */
 function erzeugeDatenspeicher(speicher, ladeergebnis, sperre) {
-  const modus = speichermodus(ladeergebnis.zustand);
+  let modus = speichermodus(ladeergebnis.zustand);
   const exklusiv = sperre || erzeugeWarteschlange();
   let stand = ladeergebnis.daten;
   let bekannterRohstand = ladeergebnis.rohdaten === undefined ? null : ladeergebnis.rohdaten;
@@ -94,7 +94,7 @@ function erzeugeDatenspeicher(speicher, ladeergebnis, sperre) {
 
   /* Läuft vollständig unter der Sperre, ohne await dazwischen. */
   function pruefeUndSchreibe(fn, rohBeimAbsenden) {
-    if (modus === "normal") {
+    if (modus !== "nurArbeitsspeicher") {
       let aktuellerRoh;
       try {
         aktuellerRoh = leseRoh();
@@ -109,7 +109,7 @@ function erzeugeDatenspeicher(speicher, ladeergebnis, sperre) {
     const kopie = klone(stand);
     if (fn(kopie) === false) return { ok: false, grund: "abgebrochen" };
 
-    if (modus === "normal") {
+    if (modus !== "nurArbeitsspeicher") {
       const roh = JSON.stringify(kopie);
       try {
         speicher.setItem(SPEICHER_SCHLUESSEL, roh);
@@ -118,12 +118,13 @@ function erzeugeDatenspeicher(speicher, ladeergebnis, sperre) {
       }
       bekannterRohstand = roh;
     }
+    if (modus === "gesperrt") modus = "normal";
     stand = kopie;
     return { ok: true, nurSitzung: modus === "nurArbeitsspeicher" };
   }
 
   return {
-    modus,
+    get modus() { return modus; },
     lesen() {
       return stand;
     },
@@ -142,8 +143,8 @@ function erzeugeDatenspeicher(speicher, ladeergebnis, sperre) {
       return uebernimm(roh);
     },
 
-    async aendere(fn) {
-      if (modus === "gesperrt") return { ok: false, grund: "gesperrt" };
+    async aendere(fn, importBestaetigt = false) {
+      if (modus === "gesperrt" && !importBestaetigt) return { ok: false, grund: "gesperrt" };
       const rohBeimAbsenden = bekannterRohstand;
       try {
         return await exklusiv(() => pruefeUndSchreibe(fn, rohBeimAbsenden));
@@ -160,7 +161,7 @@ function bestaetigung(text, ergebnis) {
 }
 
 const FEHLERTEXTE = {
-  fehler: "Speichern fehlgeschlagen – die Änderung ist nicht gespeichert. Bitte erneut versuchen.",
+  fehler: "Speichern fehlgeschlagen – die Änderung ist nicht gespeichert. Bitte erneut versuchen. Exportiere deine Daten, um sie zu sichern.",
   konflikt: "Die Daten wurden inzwischen in einem anderen Fenster geändert. Es wurde nichts überschrieben. " +
     "Deine Eingabe ist noch da – speichere erneut, um sie auf den neuen Stand anzuwenden.",
   gesperrt: "Speichern ist gesperrt, weil die gespeicherten Daten beschädigt sind (siehe Hinweis oben).",

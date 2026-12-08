@@ -2,7 +2,8 @@
 
 const ANSICHTEN = {
   neu: ansichtNeu,
-  stellen: ansichtListe,
+  stellen: ansichtUebersicht,
+  backup: ansichtBackup,
   stelle: ansichtStelle,
   profil: ansichtProfil,
   bausteine: ansichtBausteine
@@ -93,6 +94,7 @@ function zeigeHinweise(ladeergebnis) {
     bereich.append(hinweisKasten(
       "Die gespeicherten Daten sind beschädigt und können nicht gelesen werden (" + ladeergebnis.grund + "). " +
       "Die App ändert sie nicht. Kopiere die Rohdaten und sichere sie, bevor du etwas anderes tust.",
+      el("a", { href: "#/backup", text: "Backup importieren" }),
       el("button", {
         type: "button", klasse: "haupt", text: "Rohdaten kopieren",
         beiClick: () => kopiereMitAusweichweg("Rohdaten", ladeergebnis.rohdaten)

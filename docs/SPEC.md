@@ -1,7 +1,9 @@
 # Bewerbungs-App – Spezifikation
 
-Stand: 2026-12-08 · Phase 1 (Spezifikation und Fundament) ·
-Revision 5 (Rev. 2: Review-Korrekturen; Rev. 3: Status „Nicht
+Stand: 2026-12-08 · Phase 3 ·
+**Revision 6 – Recherche-Antwort einfügen, freigegeben.**
+
+Bisheriger Stand: Revision 5 (Rev. 2: Review-Korrekturen; Rev. 3: Status „Nicht
 weiterverfolgt“, getrennte Recherche-Felder, Anschreiben-Entwurf,
 Entscheidungen, iPhone-Betrieb; Rev. 4: Review Phase 2 – Konflikte
 zwischen Fenstern, Ladeprüfung, Link-Regeln, Herkunft des
@@ -31,7 +33,7 @@ Bewerbungsstand mit wenigen Tipps erfassen.
 |---|---|
 | 1 | Spezifikation und Fundament (dieses Dokument, Repo-Regeln) |
 | 2 | Speichern und Schreiben: Stelle erfassen, Duplikaterkennung, Stellenliste und Detailansicht zum Bearbeiten (inkl. Recherche-Felder und Anschreiben-Entwurf), Profil, beide Prompts mit Vorschau, Checkliste, Textbausteine, Home-Bildschirm-Betrieb |
-| 3 | Status, Übersicht (ersetzt die einfache Stellenliste) und Backup → **Version 1 fertig** |
+| 3 | Status, Übersicht (ersetzt die einfache Stellenliste) und Backup, Recherche-Antwort einfügen → **Version 1 fertig** |
 | später | siehe Abschnitt 7 „Spätere Erweiterungen“ |
 
 ---
@@ -370,9 +372,36 @@ Quelle für den Kontakt: <URL der Seite, auf der der Kontakt steht>
 
 Keine Warnungen (alle drei Angaben sind Pflichtfelder). Die Zeilen der
 Antwort entsprechen 1:1 den Feldern `originalanzeigeUrl`, `bewerbungsUrl`,
-`kontakt`, `kontaktIstAllgemein`, `kontaktQuelleUrl`. Der Nutzer überträgt
-das Ergebnis **von Hand**; die App liest keine Antwort ein und sucht nicht
-selbst (Entscheidung E1, Abschnitt 8).
+`kontakt`, `kontaktIstAllgemein`, `kontaktQuelleUrl`. Der Nutzer recherchiert gemäß E1 selbst und
+kann die Antwort ab Phase 3 lokal einfügen.
+
+#### 2.4.3 „Recherche-Antwort einfügen“ (Phase 3)
+
+- Der Knopf in der Feldgruppe „Recherche“ liest die Zwischenablage nur
+  auf Tipp. Scheitert der Zugriff, öffnet sich ein leeres Textfeld zum
+  manuellen Einfügen. „Übernehmen“ verarbeitet den Text auf demselben Weg.
+  „Abbrechen“ verwirft den Einfügevorgang.
+- Die reine Funktion `zerlegeRechercheAntwort` ordnet die fünf beschrifteten
+  Zeilen aus 2.4.2 unabhängig von ihrer Reihenfolge zu. Sie ignoriert
+  umgebende Leerzeichen, Groß-/Kleinschreibung der Beschriftungen,
+  Markdown-Fettdruck sowie vorangestellte Aufzählungszeichen. Werte werden
+  am ersten Doppelpunkt von der Beschriftung getrennt. Unbekannte Zeilen
+  werden ignoriert. Für den Schalter gelten ja/true und nein/false unabhängig
+  von Groß-/Kleinschreibung.
+- Linkfelder akzeptieren auch spitze Klammern und Markdown-Links. Beim Schalter zählt das erste Wort, etwa „Ja (Karriere-Team)“. „Nicht gefunden.“ und „(nicht gefunden)“ gelten als fehlend.
+- Die drei Links werden mit `pruefeUrl` geprüft. Fehlende Zeilen, leere
+  Werte, „nicht gefunden“, ungültige Links oder unverständliche Schalterwerte
+  liefern einen Hinweis am jeweiligen Feld und keinen Ersatzwert. Leere
+  Felder bleiben dabei leer, der Schalter behält seinen Formularwert.
+- Maßgeblich sind die aktuellen Formularwerte einschließlich ungespeicherter
+  Änderungen. Würde ein gültiger Wert einen vorhandenen Text oder die
+  Stellung des Schalters ändern, nennt eine gemeinsame Rückfrage die
+  betroffenen Felder. Erst Bestätigen übernimmt die gültigen Werte.
+  Abbrechen lässt das gesamte Formular wie vor dem Tipp.
+- Geänderte Felder markieren das Formular als ungespeichert. Erst der
+  übliche Speichern-Knopf schreibt die geprüften Angaben. Die Verarbeitung
+  läuft lokal ohne Netzwerkanfragen und gibt Text nur über `value` oder
+  `textContent` aus.
 
 ### 2.5 Checkliste und Textbausteine
 
@@ -502,7 +531,7 @@ und „Nicht weiterverfolgt“ sind standardmäßig eingeklappt. Leere Gruppen w
     daten: { profil, stellen, textbausteine } }
   ```
 
-- Nach dem Export: `einstellungen.letzterExport = exportiertAm`.
+- Nach dem Export: `einstellungen.letzterExport = exportiertAm`. Scheitert diese Speicherung, meldet die App den gestarteten Download und das fehlende Exportdatum.
 - Anzeige: „Letzter Export vor X Tagen“ / „Letzter Export heute“ /
   „Noch nie exportiert“. Hervorgehoben, wenn noch nie oder vor mehr als
   14 Tagen exportiert wurde und mindestens eine Stelle existiert.
@@ -570,7 +599,10 @@ und „Nicht weiterverfolgt“ sind standardmäßig eingeklappt. Leere Gruppen w
     geändert. Es wurde nichts überschrieben. Deine Eingabe ist noch da –
     speichere erneut, um sie auf den neuen Stand anzuwenden.“
   - Ein erneuter Versuch wendet die Änderung auf den neuen Stand an
-    (z. B. neue Stelle anhängen, Felder dieser einen Stelle setzen).
+    (z. B. neue Stelle anhängen). In der Detailansicht zählt der Vergleich
+    mit den Formularwerten beim Öffnen: Nur tatsächlich geänderte Felder
+    werden geprüft und geschrieben. Ein unangetastetes Nachfassdatum behält
+    den aktuellen Wert und seine Herkunft aus dem Speicher.
   - Wurde der bearbeitete Eintrag dort gelöscht, bricht das Speichern mit
     „Der Eintrag existiert nicht mehr …“ ab.
   - Zusätzlich: Meldet der Browser eine Änderung aus einem anderen Fenster
@@ -610,7 +642,9 @@ und „Nicht weiterverfolgt“ sind standardmäßig eingeklappt. Leere Gruppen w
   ohne nicht leeren `statusVerlauf`; Textbaustein ohne `id`). Dann
   überschreibt die App ihn **nicht**, sperrt das Speichern, zeigt den Grund
   und bietet „Rohdaten kopieren“ an. Standardwerte werden nur für
-  tatsächlich **fehlende** Felder ergänzt.
+  tatsächlich **fehlende** Felder ergänzt. Ein geprüfter, ausdrücklich
+  bestätigter Import aus 2.8 darf den beschädigten Stand ersetzen. Erst
+  nach erfolgreichem Schreiben wird die Sperre aufgehoben.
 
 ---
 
@@ -634,7 +668,7 @@ und „Nicht weiterverfolgt“ sind standardmäßig eingeklappt. Leere Gruppen w
 | Prompt bei Claude/ChatGPT einfügen | Erst dadurch gehen die Prompt-Inhalte an den jeweiligen Dienst. Die App überträgt nichts. |
 | Export | Schreibt eine Datei mit allen persönlichen Daten auf das Gerät. |
 | Link öffnen (Stelle, Originalanzeige, Bewerbung, Kontaktquelle) | Der Browser ruft die Zielwebsite auf (neuer Tab, `rel="noopener noreferrer"`, kein Referrer). |
-| „Aus Zwischenablage einfügen“ | Liest die Zwischenablage nur auf Tipp. |
+| „Aus Zwischenablage einfügen“, „Recherche-Antwort einfügen“ | Liest die Zwischenablage nur auf Tipp. |
 
 Der Recherche-Prompt enthält bewusst keine Profildaten.
 
@@ -797,6 +831,7 @@ zur Abnahme gehört.
 | T16b | 3 | Nach T12 `nachfassenAm` manuell auf 2026-12-20, dann „Rückgängig“ | `nachfassenAm` bleibt 2026-12-20, `nachfassenAutomatisch = false`; wird nicht unter „Termine“ angezeigt (Status Gemerkt). |
 | T16c | 3 | Stelle Gemerkt seit 2026-11-25, `nachfassenAm` **vorher manuell** auf 2026-12-15 gesetzt. „Beworben“ am 2026-12-01 (Vorschlag wäre ebenfalls 2026-12-15), dann „Rückgängig“ | `nachfassenAm` bleibt 2026-12-15 (manuell, `nachfassenAutomatisch = false`). |
 | T16d | 3 | Nach T12 Detailansicht öffnen, nur `notizen` ändern, speichern; dann „Rückgängig“ | `nachfassenAutomatisch` bleibt bis zum Rückgängig `true`; danach `nachfassenAm = null`. |
+| T16e | 3 | Tab B ergänzt eine Notiz. Tab A wechselt von Gemerkt auf Beworben am 07.12.2026. B speichert zweimal. | Erst Konflikthinweis. Nach erneutem Speichern sind Notiz, Status Beworben, Nachfasstermin 21.12.2026 und `nachfassenAutomatisch = true` erhalten. |
 | T17 | 3 | Status Gespräch geführt → „Eingeladen“ wählen | Erlaubt (weitere Runde), Verlauf ergänzt. |
 | T17b | 3 | Status Eingeladen | „Beworben“ und „Gemerkt“ werden nicht angeboten; `pruefeUebergang("eingeladen","beworben")` = nicht erlaubt. |
 | T17c | 3 | Status Angebot → großer Button „Angebot angenommen“ | Endstatus, Stelle in Gruppe „Angebot angenommen“, ihr Nachfasstermin erscheint nicht mehr unter „Termine“. |
@@ -827,6 +862,16 @@ zur Abnahme gehört.
 | T28 | 3 | Import geprüft, Zusammenfassung angezeigt → „Abbrechen“ | Keine Änderung. |
 | T29 | 3 | Mindestens 1 Stelle, Export am 2026-12-07; Anzeige mit `heute = 2026-12-21` und `heute = 2026-12-22` | „vor 14 Tagen“ nicht hervorgehoben / „vor 15 Tagen“ hervorgehoben. Ohne jeden Export: „Noch nie exportiert“, hervorgehoben. |
 | T30 | 3 | Netzwerk-Tab während Statuswechsel, Export und Import | Keine Netzwerkanfragen. |
+
+### 5.6 Recherche-Antwort einfügen (Phase 3)
+
+| # | Ph. | Eingabe / Ausgangslage | Erwartetes Ergebnis |
+|---|---|---|---|
+| T31 | 3 | Leere Recherche-Felder. Fünf Zeilen gemäß 2.4.2 mit den Werten `beispiel-firma.de/job/7`, `https://beispiel-firma.de/portal`, `Team Beispiel`, `JA`, `https://beispiel-firma.de/kontakt`. Einfügen und bestätigen. | Alle fünf Werte im Formular, erster Link mit `https://`, Schalter an. Formular ungespeichert, Speicher unverändert. Erst nach „Speichern“ und Neuladen erscheinen alle fünf Werte erneut. |
+| T32 | 3 | Zeilen in umgekehrter Reihenfolge mit Präfix `- `, Beschriftungen wie `**KONTAKT:**`; Schalter nacheinander mit `true`, `nein`, `FALSE`. | Gleiche Zuordnung wie T31. Schalterwerte der Zerlegung sind der Reihe nach `true`, `false`, `false`. |
+| T33 | 3 | Nur `Originalanzeige: ftp://beispiel-firma.de/7`, `Kontakt: nicht gefunden` und `Kontakt ist allgemein: vielleicht`; bisherige Quelle `https://beispiel-firma.de/team`. | Hinweise an allen fünf Feldern, Quelle bleibt erhalten, übrige Textfelder leer, Schalter unverändert. |
+| T34 | 3 | Ungespeicherter Kontakt „Team A“, Antwort mit „Team B“ und neuem Bewerbungslink. Erst abbrechen, dann wiederholen und bestätigen. | Rückfrage nennt Kontakt. Abbrechen erhält „Team A“ und den bisherigen Link. Bestätigen übernimmt beide neuen Werte nur ins Formular. |
+| T35 | 3 | Zwischenablage verweigert; manuell nur `Kontakt: <b>Team Beispiel</b>` einfügen. | Textfeld öffnet sich. „Übernehmen“ zeigt den Kontakt samt spitzen Klammern wörtlich, Hinweise an den vier fehlenden Feldern. Kein Netzaufruf und keine Speicherung. |
 
 ---
 
@@ -900,6 +945,7 @@ wird nur „A1 bestanden/nicht bestanden“ mit Datum und ggf. dem Problem
       (T25, T26).
 - [ ] „Letzter Export vor X Tagen“ wird korrekt angezeigt (T29).
 - [ ] Keine Netzwerkanfragen (T30).
+- [ ] Die lokale Übernahme der Recherche-Antwort erfüllt T31–T35.
 
 ---
 
@@ -933,7 +979,7 @@ wird nur „A1 bestanden/nicht bestanden“ mit Datum und ggf. dem Problem
 
 | # | Datum | Entscheidung | Begründung |
 |---|---|---|---|
-| E1 | 2026-12-07 | **Recherche in Version 1 manuell per Prompt.** Die App erzeugt den Recherche-Prompt (2.4.2); ich führe ihn in Claude/ChatGPT mit Websuche aus und trage das Ergebnis von Hand in die Recherche-Felder ein. Eine automatische Suche kommt frühestens als spätere Erweiterung (7). | Kein Server, keine externen Dienste, keine API-Schlüssel; die Quelle jeder Angabe prüfe ich selbst. |
+| E1 | 2026-12-07 | **Recherche in Version 1 manuell per Prompt.** Die App erzeugt den Recherche-Prompt (2.4.2); ich führe ihn in Claude/ChatGPT mit Websuche aus und prüfe die Recherche-Felder nach der manuellen Eingabe oder lokalen Übernahme gemäß 2.4.3. Eine automatische Suche kommt frühestens als spätere Erweiterung (7). | Kein Server, keine externen Dienste, keine API-Schlüssel; die Quelle jeder Angabe prüfe ich selbst. |
 | E2 | 2026-12-07 | **iPhone-Nutzung nur als Home-Bildschirm-App.** Wechsel zwischen Safari-Tab, Home-Bildschirm-App und anderen Geräten nur per Export/Import. | Home-Bildschirm-Apps sind von der 7-Tage-Löschung ausgenommen, haben aber einen eigenen, von Safari getrennten Speicher. |
 | E3 | 2026-12-07 | **Status „Nicht weiterverfolgt“** als eigener Endstatus für gemerkte Stellen; „Zurückgezogen“ ist nur nach einer Bewerbung möglich. | Saubere Trennung zwischen „nie beworben“ und „Bewerbung beendet“, wichtig für Termine und spätere Statistiken. |
 | E4 | 2026-12-07 | **Getrennte Recherche-Felder** (`originalanzeigeUrl`, `bewerbungsUrl`, `kontakt`, `kontaktQuelleUrl`, `kontaktIstAllgemein`) statt der Freitextfelder `ansprechperson` und `bewerbungsweg`. | Links sind klickbar und prüfbar, die Quelle des Kontakts ist belegt, und der Bewerbungs-Prompt kann die Anrede korrekt wählen. |

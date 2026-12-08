@@ -149,8 +149,9 @@ function pruefeGespeicherteStruktur(d) {
   }
   if ("textbausteine" in d) {
     if (!Array.isArray(d.textbausteine)) return "textbausteine ist keine Liste";
-    if (!d.textbausteine.every((b) => istObjekt(b) && istNichtleererText(b.id))) {
-      return "ungültiger Textbaustein";
+    const index = d.textbausteine.findIndex((b) => !istObjekt(b) || !istNichtleererText(b.id));
+    if (index >= 0) {
+      return "Textbaustein " + (index + 1) + ": id fehlt";
     }
   }
   if ("einstellungen" in d && !istObjekt(d.einstellungen)) return "einstellungen ist kein Objekt";
@@ -176,24 +177,6 @@ function ergaenzeStandardwerte(daten) {
     });
   }
   return voll;
-}
-
-function anlagedatum(stelle) {
-  return stelle.statusVerlauf[0].datum;
-}
-
-/* Neueste zuerst nach Anlagedatum; bei Gleichstand die später
-   angelegte zuerst (SPEC 2.1a). */
-function stellenNeuesteZuerst(stellen) {
-  return stellen
-    .map((stelle, index) => ({ stelle, index }))
-    .sort((a, b) => {
-      const da = anlagedatum(a.stelle);
-      const db = anlagedatum(b.stelle);
-      if (da !== db) return da < db ? 1 : -1;
-      return b.index - a.index;
-    })
-    .map((e) => e.stelle);
 }
 
 function istLeer(wert) {
@@ -255,7 +238,7 @@ function pruefeEingaben(felder, eingaben) {
 function pruefeStelle(felder, eingaben, stellen, eigeneId) {
   const ergebnis = pruefeEingaben(felder, eingaben);
   ergebnis.duplikat = null;
-  if (ergebnis.ok) {
+  if (ergebnis.ok && "url" in ergebnis.werte) {
     ergebnis.duplikat = findeDuplikat(stellen, ergebnis.werte.url, eigeneId);
     if (ergebnis.duplikat) ergebnis.ok = false;
   }
@@ -263,6 +246,12 @@ function pruefeStelle(felder, eingaben, stellen, eigeneId) {
 }
 
 const PFLICHT_FELDER = STELLEN_FELDER.filter((f) => f.pflicht);
+
+/* Vergleich mit dem angezeigten Formular, auch nach einem Tab-Konflikt. */
+function pruefeDetailaenderungen(ausgang, eingaben, stellen, id) {
+  const geaendert = STELLEN_FELDER.filter(({ name }) => eingaben[name] !== ausgang[name]);
+  return pruefeStelle(geaendert, eingaben, stellen, id);
+}
 
 /* Profil inkl. Projekte. Ein Projekt ohne Namen ist ein Fehler, damit
    keine Eingabe stillschweigend verloren geht. */

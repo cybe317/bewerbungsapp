@@ -85,11 +85,7 @@ function erzeugeRecherchePrompt(stelle) {
       "Wenn du etwas nicht belastbar findest, schreibe „nicht gefunden“.",
     "Antworte genau in diesem Format:",
     "",
-    "Originalanzeige: <direkter Link zur Anzeige auf der Firmenwebsite>",
-    "Bewerbungslink: <Link zum Bewerbungsportal oder -formular>",
-    "Kontakt: <Name und Funktion der Ansprechperson oder Kontaktadresse>",
-    "Kontakt ist allgemein: <ja, wenn keine bestimmte Person; sonst nein>",
-    "Quelle für den Kontakt: <URL der Seite, auf der der Kontakt steht>"
+    ...RECHERCHE_ZEILEN.map(([, label, beschreibung]) => label + ": <" + beschreibung + ">")
   ];
   return { text: zeilen.join("\n"), warnungen: [], hinweis: "" };
 }

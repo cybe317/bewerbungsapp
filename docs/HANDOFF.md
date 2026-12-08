@@ -1,9 +1,28 @@
 # Handoff
 
-Stand: 2026-12-08 · Phase 2 veröffentlicht unter
+Stand: 2026-12-08 · Phase 3 lokal auf `phase-3`, bereit zum Review. Phase 2 veröffentlicht unter
 https://cybe317.github.io/bewerbungsapp/ · wartet auf Praxistest A1
 
 ## Erledigt
+- Reviewkorrekturen vom 08.12.: Detailänderungen werden feldweise übernommen.
+  T16e mit echten Chrome-Tabs und fiktiven Daten bestanden. Notiz, Status,
+  Nachfasstermin und Automatik blieben nach Konflikt und erneutem Speichern erhalten.
+  Recherchevarianten, verständliche Importfehler, Exportkonfliktmeldung und
+  Rücklink zur Übersicht umgesetzt. 52/52 Logiktests im Browser bestanden.
+- Phase 3 lokal umgesetzt: Statuswechsel, Nachtragen, Korrektur und Rückgängig,
+  Termingruppen mit Nachfassen-Aktionen, Backup mit bestätigtem Ersetzen
+  und lokale Übernahme der fünf Recherche-Felder.
+- Schritt B in Chrome über den lokalen Testserver mit fiktiven Daten geprüft:
+  50 Logiktests bestanden. Ein mit den Funktionen von Phase 2 erzeugter Bestand
+  blieb beim Laden vollständig erhalten. Statuswechsel und Rückgängig,
+  Nachfasstermin, Frist und ein offenes Formular im zweiten Tab geprüft.
+  Die heruntergeladene Exportdatei stellte in einem leeren Browserprofil
+  denselben Datenbestand wieder her. Importabbruch, fehlerhaftes JSON und
+  Wiederherstellung eines beschädigten Speichers geprüft.
+- Recherche mit simulierter Zwischenablage einschließlich verweigertem Zugriff,
+  manueller Eingabe, Abbrechen und Überschreibbestätigung geprüft.
+  Keine fremden HTTP-Anfragen oder JavaScript-Ausnahmen im Browserdurchlauf.
+  Phase 3 auf iPhone, in Safari und Firefox sowie per Doppelklick noch ungeprüft.
 - Phase 1: SPEC (Revision 3), `AGENTS.md`, `CLAUDE.md`, `.gitignore`,
   Git-Repo; SPEC freigegeben (Details siehe Git-Historie).
 - Phase 2 umgesetzt in `public/`:
@@ -111,12 +130,12 @@ https://cybe317.github.io/bewerbungsapp/ · wartet auf Praxistest A1
     Konsolenfehler; Testdaten gelöscht.
 
 ## Offen
+- Datei-Download und Übergabe an den Mac in der iPhone-Home-Bildschirm-App praktisch prüfen.
 - **Praxistest A1** auf dem iPhone (Home-Bildschirm-App, echte Stelle über
   zwei Tage) – nur der Nutzer selbst; hier nur „bestanden/nicht bestanden“ vermerken.
 - T11e (Home-Bildschirm-Banner/Start) und „15 Sekunden“ nur auf echtem
   iPhone prüfbar.
-- Erneutes Review durch Codex nach den Korrekturen.
-- Danach Phase 3 (auf einem neuen Branch).
+- Review durch Claude Code gegen SPEC 6 und die Abnahmekriterien.
 - Optional: Actions im Workflow auf Node-24-Versionen anheben (GitHub
   warnt, dass `checkout@v4`, `deploy-pages@v4`, `upload-artifact@v4` noch
   Node 20 nutzen; läuft derzeit trotzdem).
@@ -141,6 +160,4 @@ https://cybe317.github.io/bewerbungsapp/ · wartet auf Praxistest A1
   `file://` in Chrome: laut Codex verfügbar; Safari/Firefox ungeprüft.
 - `inert` gibt es ab Safari 15.5; in älteren Browsern bleibt nur der
   Schutz gegen Doppeltipp.
-- Konflikt zwischen Fenstern: Erneutes Speichern eines Formulars
-  überschreibt bewusst die Felder dieser einen Stelle bzw. das Profil mit
-  der eigenen Eingabe (nach Warnung).
+- Nach einem Konflikt schreibt die Detailansicht nur tatsächlich bearbeitete Felder. Beim Profil gilt nach der Warnung der gesamte Formularstand.

@@ -240,11 +240,11 @@ test("profilIstLeer", () => {
   gleich(profilIstLeer(Object.assign(leeresProfil(), { projekte: [{ name: "X" }] })), false);
 });
 
-test("Stellenliste: neueste zuerst, Gleichstand später angelegte zuerst", () => {
+test("Übersicht: letzte Statusänderung zuerst, Gleichstand später angelegte zuerst", () => {
   const a = beispielStelle("https://beispiel.de/a", { statusVerlauf: [{ status: "gemerkt", datum: "2026-12-01" }] });
   const b = beispielStelle("https://beispiel.de/b", { statusVerlauf: [{ status: "gemerkt", datum: "2026-12-05" }] });
   const c = beispielStelle("https://beispiel.de/c", { statusVerlauf: [{ status: "gemerkt", datum: "2026-12-05" }] });
-  gleich(stellenNeuesteZuerst([a, b, c]).map((s) => s.url), ["https://beispiel.de/c", "https://beispiel.de/b", "https://beispiel.de/a"]);
+  gleich(statusGruppen([a, b, c])[0].stellen.map((s) => s.url), ["https://beispiel.de/c", "https://beispiel.de/b", "https://beispiel.de/a"]);
 });
 
 test("Sichere Links nur für unveränderte http/https-URLs", () => {
@@ -466,6 +466,213 @@ test("Laden ergänzt nur fehlende Felder", async () => {
   gleich(s.nachfassenAm, null);
   gleich(s.checkliste.lebenslaufAktuell, false);
   gleich(geladen.daten.textbausteine, []);
+});
+
+function vorgemerkteStelle() {
+  const stelle = beispielStelle("https://beispiel-firma.de/7");
+  stelle.statusVerlauf[0].datum = "2026-11-25";
+  return stelle;
+}
+
+function erwartetFehler(aktion, muster) {
+  let meldung = "";
+  try { aktion(); } catch (fehler) { meldung = fehler.message; }
+  wahr(muster.test(meldung), "Erwarteter Fehler fehlt: " + muster + " / " + meldung);
+}
+
+test("T12–T16d Status, Korrektur und Rückgängig", () => {
+  const s = vorgemerkteStelle();
+  wechsleStatus(s, "beworben", "2026-12-01", HEUTE);
+  gleich([aktuellerStatus(s), s.nachfassenAm, s.nachfassenAutomatisch], ["beworben", "2026-12-15", true]);
+  for (const tag of ["2026-12-10", "2026-11-30"]) {
+    erwartetFehler(() => wechsleStatus(s, "eingeladen", tag, HEUTE), /Datum|datum/);
+    gleich(s.statusVerlauf.length, 2);
+  }
+  wechsleStatus(s, "eingeladen", "2026-12-04", HEUTE);
+  erwartetFehler(() => korrigiereStatusdatum(s, 1, "2026-12-05", HEUTE), /datum/);
+  korrigiereStatusdatum(s, 1, "2026-12-02", HEUTE);
+  gleich(s.nachfassenAm, "2026-12-16");
+  letzterSchrittZurueck(s);
+  s.notizen = "Fiktive Notiz";
+  letzterSchrittZurueck(s);
+  gleich([aktuellerStatus(s), s.nachfassenAm, s.nachfassenAutomatisch], ["gemerkt", null, false]);
+  for (const termin of ["2026-12-15", "2026-12-20"]) {
+    setzeNachfassen(s, termin);
+    wechsleStatus(s, "beworben", "2026-12-01", HEUTE);
+    letzterSchrittZurueck(s);
+    gleich([s.nachfassenAm, s.nachfassenAutomatisch], [termin, false]);
+  }
+});
+
+test("T14/T17–T17e erlaubte Runden, Abschluss und verworfene Stellen", () => {
+  const s = vorgemerkteStelle();
+  s.bewerbungsfrist = "2026-12-09";
+  gleich(UEBERGAENGE.get("gemerkt"), ["beworben", "nichtWeiterverfolgt"]);
+  wechsleStatus(s, "nichtWeiterverfolgt", HEUTE, HEUTE);
+  gleich(faelligeTermine([s], HEUTE), []);
+  letzterSchrittZurueck(s);
+  gleich(faelligeTermine([s], HEUTE).length, 1);
+  for (const status of ["beworben", "eingeladen", "gespraechGefuehrt", "eingeladen", "gespraechGefuehrt", "angebot", "angenommen"]) {
+    wechsleStatus(s, status, HEUTE, HEUTE);
+  }
+  gleich(statusGruppen([s])[0].wert, "angenommen");
+  gleich(pruefeUebergang("eingeladen", "beworben"), false);
+  for (const status of STATUSWERTE.filter((s) => s.endstatus)) gleich(UEBERGAENGE.has(status.wert), false);
+});
+
+test("T18–T22 Terminfenster, Sortierung und manuelles Nachfassen", () => {
+  const s = vorgemerkteStelle();
+  for (const [tag, tage] of [["07", 0], ["06", -1], ["14", 7], ["15", null]]) {
+    s.bewerbungsfrist = "2026-12-" + tag;
+    gleich(faelligeTermine([s], HEUTE)[0]?.tage ?? null, tage);
+  }
+  s.bewerbungsfrist = "2026-12-01";
+  wechsleStatus(s, "beworben", HEUTE, HEUTE);
+  for (const [tag, tage] of [["10", 3], ["11", null], ["04", -3]]) {
+    setzeNachfassen(s, "2026-12-" + tag);
+    gleich(faelligeTermine([s], HEUTE).map((t) => t.tage), tage === null ? [] : [tage]);
+  }
+  setzeNachfassen(s, null);
+  gleich(faelligeTermine([s], HEUTE), []);
+  setzeNachfassen(s, datumPlusTage(HEUTE, 7));
+  gleich(s.nachfassenAm, "2026-12-14");
+  setzeNachfassen(s, "2026-12-01");
+  wechsleStatus(s, "abgelehnt", HEUTE, HEUTE);
+  gleich(faelligeTermine([s], HEUTE), []);
+  const offen = vorgemerkteStelle();
+  offen.nachfassenAm = s.nachfassenAm;
+  gleich(faelligeTermine([offen], HEUTE), []);
+});
+
+function fiktiverExport() {
+  const daten = leereDaten();
+  daten.profil.semester = 4;
+  daten.stellen = [1, 2, 3].map((n) => beispielStelle("https://beispiel-firma.de/" + n));
+  wechsleStatus(daten.stellen[1], "beworben", HEUTE, HEUTE);
+  wechsleStatus(daten.stellen[2], "beworben", HEUTE, HEUTE);
+  wechsleStatus(daten.stellen[2], "abgelehnt", HEUTE, HEUTE);
+  daten.textbausteine = [1, 2].map((n) => ({ id: String(n), titel: "Beispiel", text: "Fiktiver Text" }));
+  return erzeugeExport(daten, HEUTE + "T12:00:00.000Z");
+}
+
+test("T23/T24/T29 vollständiges Backup und Exportalter", () => {
+  const datei = fiktiverExport();
+  const daten = pruefeImport(JSON.stringify(datei), HEUTE);
+  // Objekt-Schlüsselreihenfolge ist für JSON-Daten unerheblich.
+  for (const [i, s] of datei.daten.stellen.entries()) {
+    for (const name of Object.keys(s)) gleich(daten.stellen[i][name], s[name]);
+  }
+  gleich(daten.profil, { ...Object.fromEntries(PROFIL_FELDER.map((f) => [f.name, datei.daten.profil[f.name]])), projekte: [] });
+  gleich(daten.textbausteine, datei.daten.textbausteine);
+  gleich(daten.einstellungen.letzterExport, datei.exportiertAm);
+  gleich(exportHinweis(daten, HEUTE).text, "Letzter Export heute");
+  gleich(exportHinweis(daten, "2026-12-21").hervorheben, false);
+  gleich(exportHinweis(daten, "2026-12-22").hervorheben, true);
+  daten.einstellungen.letzterExport = null;
+  gleich(exportHinweis(daten, HEUTE), { text: "Noch nie exportiert", hervorheben: true });
+});
+
+test("T25/T26 beschädigte Dateien und ungültige Modellfelder", () => {
+  erwartetFehler(() => pruefeImport("{", HEUTE), /Datei ist kein gültiges JSON/);
+  for (const [aendere, muster] of [
+    [(d) => delete d.stellen[0].firma, /firma/],
+    [(d) => d.stellen[0].url = "kein link", /Link zur Anzeige.*HTTPS-Link/],
+    [(d) => d.stellen[0].statusVerlauf[0].status = "unbekannt", /statusVerlauf/],
+    [(d) => d.stellen[0].statusVerlauf[0].status = "angebot", /statusVerlauf/],
+    [(d) => d.stellen[0].statusVerlauf.push({ status: "zurueckgezogen", datum: HEUTE }), /statusVerlauf/],
+    [(d) => d.stellen[0].bewerbungsfrist = "2026-02-30", /Bewerbungsfrist.*gültiges Datum/],
+    [(d) => d.stellen[1].url = d.stellen[0].url + "?UTM_Source=test", /doppelte url/],
+    [(d) => d.stellen[1].id = d.stellen[0].id, /doppelte id/],
+    [(d) => d.textbausteine[1].id = d.textbausteine[0].id, /doppelte id/],
+    [(d) => d.profil.semester = 0, /Semester.*1 bis 30/],
+    [(d) => d.stellen[0].checkliste.lebenslaufAktuell = "ja", /checkliste/],
+    [(d) => d.stellen[0].bewerbungsUrl = "ftp://beispiel.de", /Bewerbungslink.*HTTPS-Link/],
+    [(d) => d.stellen[0].kontaktIstAllgemein = "ja", /Allgemeiner Kontakt.*true oder false/]
+  ]) {
+    const datei = fiktiverExport();
+    aendere(datei.daten);
+    erwartetFehler(() => pruefeImport(JSON.stringify(datei), HEUTE), muster);
+  }
+});
+
+test("T27 fehlende optionale Importfelder erhalten Modellstandardwerte", () => {
+  const datei = fiktiverExport();
+  const s = datei.daten.stellen[0];
+  const standard = neueStelle(s, HEUTE);
+  const namen = ["notizen", "nachfassenAm", "checkliste", "originalanzeigeUrl", "bewerbungsUrl", "kontakt", "kontaktQuelleUrl", "kontaktIstAllgemein", "anschreibenEntwurf", "nachfassenAutomatisch"];
+  namen.forEach((name) => delete s[name]);
+  const eingelesen = pruefeImport(JSON.stringify(datei), HEUTE).stellen[0];
+  namen.forEach((name) => gleich(eingelesen[name], standard[name]));
+});
+
+test("T24b bestätigter Import ersetzt den Bestand genau einmal", async () => {
+  const sp = ersatzSpeicher(false);
+  const ds = oeffneInstanz(sp);
+  await ds.aendere((d) => { d.stellen.push(vorgemerkteStelle()); });
+  const neu = pruefeImport(JSON.stringify(fiktiverExport()), HEUTE);
+  let anzahl = 0;
+  const schreiben = sp.setItem;
+  sp.setItem = (schluessel, wert) => { anzahl++; schreiben(schluessel, wert); };
+  wahr((await ds.aendere((d) => Object.assign(d, neu), true)).ok);
+  gleich(anzahl, 1);
+  gleich(ladeDaten(sp).daten.stellen.map((s) => s.id), neu.stellen.map((s) => s.id));
+});
+
+test("Abgebrochene Reparatur bei Schreibfehler bewahrt Rohdaten", async () => {
+  const sp = ersatzSpeicher(true);
+  sp.inhalt[SPEICHER_SCHLUESSEL] = "{kaputt";
+  const ds = oeffneInstanz(sp);
+  const neu = pruefeImport(JSON.stringify(fiktiverExport()), HEUTE);
+  gleich((await ds.aendere((d) => Object.assign(d, neu), true)).grund, "fehler");
+  gleich(ds.modus, "gesperrt");
+  gleich(sp.inhalt[SPEICHER_SCHLUESSEL], "{kaputt");
+});
+
+test("T31–T35 Recherche-Zerlegung und Feldhinweise", () => {
+  const text = ["Originalanzeige: beispiel-firma.de/job/7", "Bewerbungslink: https://beispiel-firma.de/portal", "Kontakt: Team Beispiel", "Kontakt ist allgemein: JA", "Quelle für den Kontakt: https://beispiel-firma.de/kontakt"].join("\n");
+  const antwort = zerlegeRechercheAntwort(text);
+  gleich(antwort.fehler, {});
+  gleich(antwort.werte.originalanzeigeUrl, "https://beispiel-firma.de/job/7");
+  gleich(antwort.werte.kontaktIstAllgemein, true);
+  const varianten = text.split("\n").reverse().map((zeile) => zeile.replace(/^([^:]+):/, (_, label) => "- **" + label.toUpperCase() + ":**")).join("\n");
+  for (const [wort, wert] of [["true", true], ["nein", false], ["FALSE", false]]) {
+    gleich(zerlegeRechercheAntwort(varianten.replace("JA", wort)).werte, { ...antwort.werte, kontaktIstAllgemein: wert });
+  }
+  const fehlt = zerlegeRechercheAntwort("Originalanzeige: ftp://beispiel.de\nKontakt: nicht gefunden\nKontakt ist allgemein: vielleicht");
+  gleich(Object.keys(fehlt.fehler).length, 5);
+  gleich(fehlt.werte, {});
+  gleich(zerlegeRechercheAntwort("Kontakt: <b>Team Beispiel</b>").werte.kontakt, "<b>Team Beispiel</b>");
+});
+
+test("Detailkonflikt: Notiz behält fremden Nachfasstermin und Automatik", async () => {
+  const sp = ersatzSpeicher(false);
+  const a = oeffneInstanz(sp);
+  const stelle = vorgemerkteStelle();
+  await a.aendere((d) => { d.stellen.push(stelle); });
+  const b = oeffneInstanz(sp);
+  const ausgang = { notizen: "", nachfassenAm: "", url: stelle.url };
+  const eingabe = { ...ausgang, notizen: "Fiktive Notiz" };
+  await a.aendere((d) => wechsleStatus(d.stellen[0], "beworben", HEUTE, HEUTE));
+  const pruefung = pruefeDetailaenderungen(ausgang, eingabe, b.lesen().stellen, stelle.id);
+  gleich(pruefung.werte, { notizen: "Fiktive Notiz" });
+  const schreiben = (d) => Object.assign(d.stellen[0], pruefung.werte);
+  gleich((await b.aendere(schreiben)).grund, "konflikt");
+  wahr((await b.aendere(schreiben)).ok);
+  const ende = ladeDaten(sp).daten.stellen[0];
+  gleich([ende.notizen, ende.nachfassenAm, ende.nachfassenAutomatisch], [eingabe.notizen, "2026-12-21", true]);
+  gleich(pruefeDetailaenderungen({ nachfassenAm: "2026-12-21" }, { nachfassenAm: "" }, [], stelle.id).werte, { nachfassenAm: null });
+});
+
+test("Recherche: Formatvarianten und fehlende Kontakte", () => {
+  const antwort = zerlegeRechercheAntwort("Originalanzeige: <https://beispiel.de/7>\nBewerbungslink: [Portal](https://beispiel.de/form(7))\nKontakt ist allgemein: Ja (Karriere-Team)");
+  gleich(antwort.werte.originalanzeigeUrl, "https://beispiel.de/7");
+  gleich(antwort.werte.bewerbungsUrl, "https://beispiel.de/form(7)");
+  gleich(antwort.werte.kontaktIstAllgemein, true);
+  for (const wert of ["Nicht gefunden.", "(nicht gefunden)", "(Nicht gefunden!)."]) {
+    gleich(zerlegeRechercheAntwort("Kontakt: " + wert).werte, {});
+  }
+  wahr(!!zerlegeRechercheAntwort("Bewerbungslink: [Portal](ftp://beispiel.de)").fehler.bewerbungsUrl);
+  wahr(!!zerlegeRechercheAntwort("Kontakt ist allgemein: Januar").fehler.kontaktIstAllgemein);
 });
 
 /* ---- Ausgabe ---- */
