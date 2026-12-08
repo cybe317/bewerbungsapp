@@ -1,58 +1,126 @@
 # Handoff
 
-Stand: 2026-12-07 · Phase 1 abgeschlossen, SPEC Revision 3
+Stand: 2026-12-08 · Phase 2 gebaut, nach vier Reviews korrigiert (Branch
+`phase-2`, noch nicht committet), wartet auf Praxistest A1
 
 ## Erledigt
-- `docs/SPEC.md`: Datenmodell, Funktionen, Statusübergänge,
-  Fälligkeitsregeln, Datenschutz, Testfälle, Abnahmekriterien,
-  spätere Erweiterungen.
-- `AGENTS.md`, `CLAUDE.md`, `.gitignore`, Git-Repo mit erstem Commit
-  (`5320a2e`).
-- SPEC am 2026-12-07 freigegeben.
-- Projekt nach `~/Documents/Codex/2026-12-07/bewerbungsapp` verschoben;
-  Git-Historie mitkopiert (beim ersten Verschieben fehlte `.git`, daher sah
-  das Review kein Repository).
-- Review-Korrekturen in SPEC Revision 2 eingearbeitet:
-  - Phase 2: Stellenliste und Detailansicht zum Wiederöffnen/Bearbeiten.
-  - `stelle.url` = getrimmte Eingabe + ggf. `https://`; Normalisierung nur
-    zum Vergleich; eigene Stelle beim Bearbeiten vom Duplikatvergleich
-    ausgenommen; Standardport nur zum eigenen Schema.
-  - Neuer Endstatus „Angebot angenommen“.
-  - Nachfassen: Automatik bei Rückgängig/Datumskorrektur; „Neu setzen“ ab
-    heute; Nachfassen nicht mehr bei Status Gemerkt.
-  - Import: vollständige Prüfregeln (fehlend → Standardwert, ungültig →
-    Fehler), Startstatus, Übergänge, Duplikate; `letzterExport` nach
-    Import = `exportiertAm`.
-  - Speicherfehler und Laden je Phase festgelegt.
-  - Sichere Ausgabe (`textContent`, nur http/https als `href`).
-  - Datenschutz-Abschnitt auf tatsächliche Datenwege präzisiert.
-  - Testfälle mit festem Testtag, Phasenzuordnung, Grenzfällen
-    (+7/+8, +3/+4, Ports, Groß-/Kleinschreibung) neu nummeriert (T1a–T30).
-- SPEC Revision 3 (auf Wunsch des Nutzers):
-  - Endstatus „Nicht weiterverfolgt“ (nur aus Gemerkt); „Zurückgezogen“
-    nur noch nach einer Bewerbung.
-  - Getrennte Felder `originalanzeigeUrl`, `bewerbungsUrl`, `kontakt`,
-    `kontaktQuelleUrl`, `kontaktIstAllgemein` ersetzen `ansprechperson`
-    und `bewerbungsweg`; Recherche-Prompt fragt genau diese Felder ab;
-    Bewerbungs-Prompt wählt daraus die Anrede.
-  - Feld `anschreibenEntwurf` mit „Entwurf kopieren“.
-  - Praxistest A1 (echte Stelle über zwei Tage) als Phase-2-Abnahme.
-  - Abschnitt 8 „Entscheidungen“ (E1 Recherche manuell, E2 iPhone nur
-    Home-Bildschirm-App, E3, E4); automatische Recherche unter
-    „Spätere Erweiterungen“.
-  - iPhone-Hinweis korrigiert: Home-Bildschirm-Apps ohne 7-Tage-Löschung,
-    aber mit eigenem Speicher; Manifest und Banner ab Phase 2.
-  - Projekte einheitlich mit drei Angaben.
-- `.gitignore` ignoriert alle `*.json` außer unter `public/` und
-  `tests/fixtures/`.
+- Phase 1: SPEC (Revision 3), `AGENTS.md`, `CLAUDE.md`, `.gitignore`,
+  Git-Repo; SPEC freigegeben (Details siehe Git-Historie).
+- Phase 2 umgesetzt in `public/`:
+  - `js/datum.js` – Kalendertage, Prüfung, Anzeigeformat.
+  - `js/url.js` – `pruefeUrl`, `normalisiereUrl`, `findeDuplikat`,
+    `istSichereUrl`.
+  - `js/daten.js` – Felddefinitionen (steuern Standardwerte, Prüfung und
+    Formulare), neue Stelle, Profil- und Stellenprüfung.
+  - `js/prompts.js` – Bewerbungs- und Recherche-Prompt inkl. Warnungen und
+    Anrede-Regel.
+  - `js/speicher.js` – Laden/Speichern, Schreibfehler, beschädigte Daten,
+    Modus ohne `localStorage`.
+  - `js/ansichten.js`, `js/app.js` – Neue Stelle (mit „Aus
+    Zwischenablage einfügen“), Stellenliste, Detailansicht mit
+    Recherche-Feldern, Anschreiben-Entwurf, Checkliste, Prompt-Vorschau,
+    Profil mit Projekten, Textbausteine, Rückfrage bei ungespeicherten
+    Änderungen, Hinweis-Banner (Safari-Tab, Speicher nicht verfügbar,
+    beschädigte Daten).
+  - `manifest.webmanifest`, `icons/` (180/192/512 px), iOS-Meta-Tags,
+    Content-Security-Policy.
+- `tests/tests.html` + `tests/tests.js`: Tests der reinen Logik, alle
+  bestanden (Browser, lokal über `python3 -m http.server` aus dem
+  Projektordner, dann `/tests/tests.html`).
+- Im Browser geprüft (nur fiktive Daten): T1a, T2, T4, T5, T8, T8b, T9,
+  T10, T10b (Zwischenablage verweigert → Markieren), T10c, T11, T11b
+  (HTML-Titel wird wörtlich angezeigt), T11c (Schreibfehler), T11d (nur
+  eigene Dateien geladen, keine Konsolenfehler).
+- SPEC 2.4 ergänzt: Fließtext-Absätze im Prompt stehen in einer Zeile.
+- Review Phase 2 (Codex) eingearbeitet, SPEC Revision 4:
+  - KRITISCH behoben: Zwei Fenster/Tabs überschreiben sich nicht mehr.
+    Vor jedem Schreiben wird der Speicherinhalt mit dem zuletzt bekannten
+    Rohtext verglichen; bei Abweichung wird nichts geschrieben, der neue
+    Stand übernommen, die Eingabe bleibt; erneutes Speichern wendet sie
+    auf den neuen Stand an. Zusätzlich `storage`-Ereignis: anderer Tab
+    übernimmt den neuen Stand sofort, wenn dort nichts Ungespeichertes
+    offen ist. Regressionstest T11f (Prüfstelle 73 + Semester 4).
+  - Ladeprüfung: falsche Typen/Formatversion → Modus „beschädigt“
+    (gesperrt, Rohdaten kopierbar); Standardwerte nur für fehlende Felder.
+  - Ohne `localStorage`: jede Bestätigung mit „nur für diese Sitzung
+    übernommen …“.
+  - Link-Regeln: Schema nur am Anfang, fremde Schemata ungültig, Host ohne
+    Punkt nur mit Schema (SPEC 2.1, T3/T3b).
+  - `.gitignore`: Export-Namen als letzte Regel in jeder Ordnertiefe.
+  - SPEC: Feld `nachfassenAutomatisch` (Herkunft statt Wertvergleich,
+    T16c/T16d), verbindliche Statusreihenfolge (`STATUSWERTE` im Code),
+    T10c mit drei Recherche-Links, A1 nennt die Datenwege ehrlich.
+- 37 Logiktests bestanden; im Browser mit zwei Tabs geprüft (Konflikt,
+  automatische Übernahme, beschädigte Daten gesperrt).
+- Zweites Review (Codex, „Commit-Freigabe: nein“) eingearbeitet, SPEC
+  Revision 5:
+  - KRITISCH behoben: Vergleich und Schreiben laufen unter einer Sperre
+    über alle Tabs (Web Locks, `navigator.locks`); `aendere` ist dadurch
+    asynchron. Regressionstest T11i (überlappend) plus Kontrolltest, der
+    ohne gemeinsame Sperre den alten Datenverlust nachstellt.
+  - „Neue Stelle“ gilt beim Tippen und nach „Aus Zwischenablage einfügen“
+    als ungespeichert; ein fremdes Speichern leert das Formular nicht mehr
+    (T11j).
+  - Anderen Textbaustein löschen entfernt nur dessen Eintrag; der offene
+    Entwurf bleibt (T11k).
+  - Anschreiben-Entwurf wächst beim Öffnen und Tippen mit (T11l).
+  - Doppeltipp auf Speichern wird ignoriert, solange gespeichert wird.
+- 40 Logiktests bestanden. Im Browser mit zwei Tabs geprüft (fiktive
+  Daten): T11j (getippt und eingefügt), echte Sperre (Tab B hält sie
+  1,5 s, Tab A wartet, beide Änderungen bleiben), T11k, T11l; keine
+  Konsolenfehler.
+- Drittes Review (Codex, „Commit-Freigabe: nein“) eingearbeitet:
+  - Während des Speicherns (auch beim Warten auf die Sperre) sind Ansicht
+    und Navigation `inert`; ab 0,5 s Wartehinweis; Zurück-Geste wird in
+    der Zeit abgefangen. Fokus kehrt danach zurück.
+  - Textbaustein: Ziel-ID wird beim Absenden festgehalten.
+  - Im Browser mit gehaltener Sperre geprüft: T11m (Tippen und
+    Navigation blockiert, „Erster Titel“ gespeichert, nichts still
+    verworfen), T11n (B auch bei per Skript erzwungenem Öffnen
+    unverändert). 40 Logiktests bestanden.
+- Laut Codex startet die App per Doppelklick (`file://`) in Chrome mit
+  verfügbaren Web Locks und speichert.
+- Viertes Review umgesetzt: Jeder Schreibversuch vergleicht unter der Sperre
+  mit dem Rohstand beim Absenden. Während des Wartens baut ein fremdes
+  Speicherereignis das Formular nicht neu auf. Nach erfolgreichem Speichern
+  erhält das entsprechende Feld im neu aufgebauten Formular den Fokus.
+- 41 von 41 Logiktests im lokalen Chrome bestanden. T11o mit zwei Tabs
+  und fiktiven Daten geprüft: fremder Studiengang bleibt nach dem Konflikt
+  erhalten; Fokus nach Konflikt und erneutem Speichern im Semesterfeld.
+- Abschlusstest vor dem Push (2026-12-08, Claude Code, nur fiktive Daten):
+  41/41 Logiktests; Durchlauf Neue Stelle (HTML-Titel wörtlich,
+  Pflichtfeld, Duplikat), Detail (Link-Prüfung, Recherche-Felder,
+  Entwurf), Checkliste, beide Prompts, Profil mit Projekt, Textbaustein,
+  Neuladen; T11o mit zwei Tabs bestätigt; nur eigene Dateien geladen.
+  `public/` enthält nur App-Dateien (13 Dateien, keine JSON-Datei, keine
+  externen Adressen, keine persönlichen Daten).
 
 ## Offen
-- Phase 2: Speichern und Schreiben (noch kein App-Code vorhanden).
+- **Praxistest A1** auf dem iPhone (Home-Bildschirm-App, echte Stelle über
+  zwei Tage) – nur der Nutzer selbst; hier nur „bestanden/nicht bestanden“ vermerken.
+- T11e (Home-Bildschirm-Banner/Start) und „15 Sekunden“ nur auf echtem
+  iPhone prüfbar.
+- Erneutes Review durch Codex nach den Korrekturen.
+- Commit auf `phase-2` (wartet auf Freigabe des Nutzers), danach Phase 3.
 
-## Bekannte Probleme / Entscheidungen zur Prüfung
+## Bekannte Probleme / Hinweise
+- Für das iPhone braucht die App eine Adresse (später GitHub Pages);
+  „Zum Home-Bildschirm“ geht nicht mit einer lokalen Datei.
+- Start per Doppelklick (`file://`): in Chrome laut Codex funktionsfähig;
+  andere Browser ungeprüft.
+- Projekt ohne Namen: Die App zeigt einen Fehler am Feld, statt das
+  Projekt stillschweigend zu verwerfen (damit keine Eingabe verloren geht).
 - Daten im Safari-Tab können nach 7 Tagen ohne Nutzung gelöscht werden;
-  Home-Bildschirm-App hat getrennten Speicher (SPEC 3, E2). Wird die
-  Home-Bildschirm-App gelöscht, ist ihr Speicher weg – nur Export schützt.
-- `*.json` unter `public/` wird nicht ignoriert: dort nie Exporte ablegen.
-- Zwischenablage unter `file://` je nach Browser nicht verfügbar;
-  Ausweichwege sind spezifiziert.
+  Home-Bildschirm-App hat getrennten Speicher (SPEC 3, E2).
+- `*.json` unter `public/` wird nicht ignoriert (Vorgabe des Nutzers); nur
+  Export-Namen sind dort ausgeschlossen. Das Review empfiehlt, unter
+  `public/` nur konkret benötigte JSON-Dateien freizugeben – offen zur
+  Entscheidung. Derzeit braucht die App dort keine JSON-Datei.
+- Sperre über Fenster nur mit Web Locks (Safari ab 15.4, Chrome, Firefox
+  aktuell); ohne sie schützt die App nur innerhalb eines Fensters.
+  `file://` in Chrome: laut Codex verfügbar; Safari/Firefox ungeprüft.
+- `inert` gibt es ab Safari 15.5; in älteren Browsern bleibt nur der
+  Schutz gegen Doppeltipp.
+- Konflikt zwischen Fenstern: Erneutes Speichern eines Formulars
+  überschreibt bewusst die Felder dieser einen Stelle bzw. das Profil mit
+  der eigenen Eingabe (nach Warnung).

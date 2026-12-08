@@ -21,3 +21,8 @@ node_modules/
 # Exporte ablegen!) und ausschließlich fiktive Testdaten
 !public/**/*.json
 !tests/fixtures/*.json
+
+# Letzte Regel, gilt in jeder Ordnertiefe – auch in public/ und
+# tests/fixtures/: Dateien, die wie Exporte heißen, nie ins Repo.
+bewerbungen-export*.json
+*-export*.json

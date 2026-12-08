@@ -1,0 +1,50 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="utf-8">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'none'; img-src 'self' data:; form-action 'none'; base-uri 'none'">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="referrer" content="no-referrer">
+  <title>Bewerbungen</title>
+  <meta name="theme-color" content="#1f3a5f">
+  <link rel="manifest" href="manifest.webmanifest">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-title" content="Bewerbungen">
+  <meta name="apple-mobile-web-app-status-bar-style" content="default">
+  <link rel="apple-touch-icon" href="icons/icon-180.png">
+  <link rel="icon" href="icons/icon-180.png" type="image/png">
+  <link rel="stylesheet" href="css/stil.css">
+  <script defer src="js/datum.js"></script>
+  <script defer src="js/url.js"></script>
+  <script defer src="js/daten.js"></script>
+  <script defer src="js/prompts.js"></script>
+  <script defer src="js/speicher.js"></script>
+  <script defer src="js/ansichten.js"></script>
+  <script defer src="js/app.js"></script>
+</head>
+<body>
+  <div id="hinweise"></div>
+  <main id="inhalt" tabindex="-1"></main>
+  <p id="meldung" role="status" aria-live="polite" hidden></p>
+  <nav id="navigation" aria-label="Hauptnavigation">
+    <a href="#/neu" data-ziel="neu">Neu</a>
+    <a href="#/stellen" data-ziel="stellen">Stellen</a>
+    <a href="#/profil" data-ziel="profil">Profil</a>
+    <a href="#/bausteine" data-ziel="bausteine">Bausteine</a>
+  </nav>
+
+  <dialog id="vorschau" aria-labelledby="vorschau-titel">
+    <h2 id="vorschau-titel"></h2>
+    <p id="vorschau-hinweis" class="hinweis"></p>
+    <ul id="vorschau-warnungen" class="warnungen"></ul>
+    <textarea id="vorschau-text" readonly rows="14" aria-label="Text, der kopiert wird"></textarea>
+    <p id="vorschau-status" role="status" aria-live="polite"></p>
+    <div class="knopfreihe">
+      <button type="button" id="vorschau-kopieren" class="haupt">Kopieren</button>
+      <button type="button" id="vorschau-schliessen">Schließen</button>
+    </div>
+  </dialog>
+  <noscript>Diese App braucht JavaScript.</noscript>
+</body>
+</html>
