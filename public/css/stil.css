@@ -211,5 +211,15 @@ dialog textarea { min-height: 40vh; font-size: 15px; }
 
 summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; }
 .verlaufszeile { display: flex; flex-wrap: wrap; align-items: end; gap: 8px; margin-bottom: 12px; }
-.statusbereich, .recherche-einfuegen { margin-bottom: 16px; }
+.statusbereich { margin-bottom: 16px; }
 #navigation a { font-size: clamp(0.78rem, 3.2vw, 1rem); }
+
+.schrittkarte { padding: 14px 16px; margin: 14px 0; border: 1px solid var(--akzent); border-radius: var(--radius); background: var(--flaeche); }
+.schrittkarte h2 { margin-top: 0; }
+.profilwerte { overflow-wrap: anywhere; }
+.profilwerte dt { font-weight: 600; margin-top: 12px; }
+.profilwerte dd { margin: 3px 0 12px; }
+.profilwerte p { white-space: pre-wrap; font-weight: 400; }
+.knopfreihe a { display: inline-flex; align-items: center; padding: 8px 12px; min-height: 44px; }
+.portalaktion { border-radius: var(--radius); background: var(--akzent); color: var(--akzent-text); }
+.stellenkarten small { font-weight: 600; }

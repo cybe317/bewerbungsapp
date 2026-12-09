@@ -28,7 +28,7 @@ function importFelder(quelle, felder, ort) {
         if (wert !== null && !istGueltigesDatum(wert)) grund = "kein gültiges Datum (JJJJ-MM-TT)";
         break;
       case "schalter":
-        if (typeof wert !== "boolean") grund = "true oder false erwartet";
+        if (wert !== null && typeof wert !== "boolean") grund = "true oder false oder null erwartet";
         break;
       case "url":
         if (wert !== "" && !istSichereUrl(wert)) grund = "gültiger HTTP- oder HTTPS-Link mit Schema erwartet";
@@ -61,8 +61,10 @@ function pruefeImport(text, heute) {
   const ids = new Set();
   const urls = new Set();
   daten.stellen = quelle.stellen.map((s, i) => {
-    const ort = "Stelle " + (i + 1) + " (" + s.titel + ")";
+    const ort = "Stelle " + (i + 1) + " (" + stellenTitel(s) + ")";
     const stelle = { id: s.id, ...importFelder(s, STELLEN_FELDER, ort) };
+    stelle.fortschritt = Object.hasOwn(s, "fortschritt") ? s.fortschritt : "";
+    if (!FORTSCHRITTE.includes(stelle.fortschritt)) throw new Error(ort + ": unbekannter Fortschritt");
     const url = normalisiereUrl(stelle.url);
     if (ids.has(s.id)) throw new Error(ort + ": doppelte id");
     if (urls.has(url)) throw new Error(ort + ": doppelte url");

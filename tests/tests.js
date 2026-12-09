@@ -83,17 +83,17 @@ test("T1a neue Stelle", () => {
   const s = beispielStelle("https://beispiel-firma.de/jobs/42");
   gleich(s.statusVerlauf, [{ status: "gemerkt", datum: HEUTE }]);
   gleich(s.checkliste, { lebenslaufAktuell: false, anschreibenAngepasst: false, unterlagenAngehaengt: false });
-  gleich(s.kontaktIstAllgemein, false);
+  gleich(s.kontaktIstAllgemein, null);
   gleich(s.bewerbungsfrist, null);
   gleich(s.anschreibenEntwurf, "");
   gleich(s.nachfassenAutomatisch, false);
   wahr(typeof s.id === "string" && s.id.length > 0, "id");
 });
 
-test("T2 Pflichtfeld Firma fehlt", () => {
+test("T2 Link genügt beim Merken", () => {
   const p = pruefeStelle(PFLICHT_FELDER, { url: "https://beispiel-firma.de/jobs/1", titel: "Titel", firma: "  " }, [], null);
-  gleich(p.ok, false);
-  gleich(p.fehler, { firma: "Pflichtfeld" });
+  gleich(p.ok, true);
+  gleich(p.fehler, {});
 });
 
 test("T3 ungültige Links", () => {
@@ -107,7 +107,7 @@ test("T4 Link ohne Schema wird mit https:// gespeichert", () => {
   const p = pruefeStelle(PFLICHT_FELDER, { url: "  beispiel-firma.de/jobs/7 ", titel: "T", firma: "F" }, [], null);
   gleich(p.ok, true);
   gleich(p.werte.url, "https://beispiel-firma.de/jobs/7");
-  wahr(erzeugeRecherchePrompt(beispielStelle(p.werte.url)).text.includes("Link: https://beispiel-firma.de/jobs/7"), "Prompt");
+  wahr(erzeugeErfassungsPrompt(beispielStelle(p.werte.url)).text.includes("Link: https://beispiel-firma.de/jobs/7"), "Prompt");
 });
 
 const T1A = beispielStelle("https://beispiel-firma.de/jobs/42");
@@ -177,12 +177,10 @@ test("Projekte: drei Angaben je Zeile", () => {
 
 test("T10 Recherche-Prompt ohne Profildaten, mit Antwortformat", () => {
   const s = beispielStelle("https://beispiel-firma.de/jobs/42");
-  const p = erzeugeRecherchePrompt(s);
-  ["Titel: Werkstudent Datenanalyse", "Firma: Beispiel GmbH", "Link: https://beispiel-firma.de/jobs/42",
-    "Originalanzeige:", "Bewerbungslink:", "Kontakt:", "Kontakt ist allgemein:", "Quelle für den Kontakt:"]
+  const p = erzeugeErfassungsPrompt(s);
+  ["Link: https://beispiel-firma.de/jobs/42", ...KI_FELDER.map((feld) => JSON.stringify(feld.name))]
     .forEach((teil) => wahr(p.text.includes(teil), teil));
   wahr(!p.text.includes("Studiengang") && !p.text.includes("Projekte"), "keine Profildaten");
-  gleich(p.warnungen, []);
 });
 
 test("T10c Recherche-Felder prüfen und speichern", () => {
@@ -460,7 +458,7 @@ test("Laden ergänzt nur fehlende Felder", async () => {
   const geladen = ladeDaten(sp);
   gleich(geladen.zustand, "ok");
   const s = geladen.daten.stellen[0];
-  gleich(s.kontaktIstAllgemein, false);
+  gleich(s.kontaktIstAllgemein, null);
   gleich(s.nachfassenAutomatisch, false);
   gleich(s.notizen, "bleibt");
   gleich(s.nachfassenAm, null);
@@ -628,22 +626,6 @@ test("Abgebrochene Reparatur bei Schreibfehler bewahrt Rohdaten", async () => {
   gleich(sp.inhalt[SPEICHER_SCHLUESSEL], "{kaputt");
 });
 
-test("T31–T35 Recherche-Zerlegung und Feldhinweise", () => {
-  const text = ["Originalanzeige: beispiel-firma.de/job/7", "Bewerbungslink: https://beispiel-firma.de/portal", "Kontakt: Team Beispiel", "Kontakt ist allgemein: JA", "Quelle für den Kontakt: https://beispiel-firma.de/kontakt"].join("\n");
-  const antwort = zerlegeRechercheAntwort(text);
-  gleich(antwort.fehler, {});
-  gleich(antwort.werte.originalanzeigeUrl, "https://beispiel-firma.de/job/7");
-  gleich(antwort.werte.kontaktIstAllgemein, true);
-  const varianten = text.split("\n").reverse().map((zeile) => zeile.replace(/^([^:]+):/, (_, label) => "- **" + label.toUpperCase() + ":**")).join("\n");
-  for (const [wort, wert] of [["true", true], ["nein", false], ["FALSE", false]]) {
-    gleich(zerlegeRechercheAntwort(varianten.replace("JA", wort)).werte, { ...antwort.werte, kontaktIstAllgemein: wert });
-  }
-  const fehlt = zerlegeRechercheAntwort("Originalanzeige: ftp://beispiel.de\nKontakt: nicht gefunden\nKontakt ist allgemein: vielleicht");
-  gleich(Object.keys(fehlt.fehler).length, 5);
-  gleich(fehlt.werte, {});
-  gleich(zerlegeRechercheAntwort("Kontakt: <b>Team Beispiel</b>").werte.kontakt, "<b>Team Beispiel</b>");
-});
-
 test("Detailkonflikt: Notiz behält fremden Nachfasstermin und Automatik", async () => {
   const sp = ersatzSpeicher(false);
   const a = oeffneInstanz(sp);
@@ -663,16 +645,75 @@ test("Detailkonflikt: Notiz behält fremden Nachfasstermin und Automatik", async
   gleich(pruefeDetailaenderungen({ nachfassenAm: "2026-12-21" }, { nachfassenAm: "" }, [], stelle.id).werte, { nachfassenAm: null });
 });
 
-test("Recherche: Formatvarianten und fehlende Kontakte", () => {
-  const antwort = zerlegeRechercheAntwort("Originalanzeige: <https://beispiel.de/7>\nBewerbungslink: [Portal](https://beispiel.de/form(7))\nKontakt ist allgemein: Ja (Karriere-Team)");
-  gleich(antwort.werte.originalanzeigeUrl, "https://beispiel.de/7");
-  gleich(antwort.werte.bewerbungsUrl, "https://beispiel.de/form(7)");
-  gleich(antwort.werte.kontaktIstAllgemein, true);
-  for (const wert of ["Nicht gefunden.", "(nicht gefunden)", "(Nicht gefunden!)."]) {
-    gleich(zerlegeRechercheAntwort("Kontakt: " + wert).werte, {});
+test("Nur Link: Neuladen und Dateirundlauf mit Fortschritt", () => {
+  const d = leereDaten();
+  const stelle = neueStelle({ url: "https://beispiel-firma.de/job/5" }, HEUTE);
+  d.stellen.push(stelle);
+  stelle.fortschritt = "erfassung";
+  const geladen = deuteRohdaten(JSON.stringify(d));
+  gleich(geladen.zustand, "ok");
+  const kopie = pruefeImport(JSON.stringify(erzeugeExport(geladen.daten, HEUTE + "T12:00:00Z")), HEUTE).stellen[0];
+  gleich([kopie.titel, kopie.firma, stellenTitel(kopie), naechsterSchritt(kopie, HEUTE)],
+    ["", "", "beispiel-firma.de/job/5", "KI-Antwort einfügen"]);
+  delete stelle.anforderungen;
+  delete stelle.fortschritt;
+  gleich(deuteRohdaten(JSON.stringify(d)).daten.stellen[0].anforderungen, "");
+  gleich(pruefeImport(JSON.stringify(erzeugeExport(d, HEUTE + "T12:00:00Z")), HEUTE).stellen[0].fortschritt, "");
+});
+
+test("Erfassungs-JSON: Begleittext, Leereinträge, Typen und geschützte Felder", () => {
+  const zaun = String.fromCharCode(96).repeat(3);
+  const text = ["Antwort:", zaun + "json", '{"titel":"Beispiel","bewerbungsfrist":null}', zaun, "Ende"].join("\n");
+  gleich(pruefeKiAntwort(text), { titel: "Beispiel" });
+  gleich(pruefeKiAntwort('Hier die Daten: {"firma":"Beispiel GmbH"} Ende.'), { firma: "Beispiel GmbH" });
+  gleich(pruefeKiAntwort('{"kontaktIstAllgemein":false,"kontaktQuelleUrl":"beispiel.de/team"}'),
+    { kontaktIstAllgemein: false, kontaktQuelleUrl: "https://beispiel.de/team" });
+  for (const falsch of ["{", "[]", "{}", '{"stunden":[]}', '{"notizen":"x"}', '{"titel":"OK","bewerbungsfrist":"2026-02-30"}', '{"bewerbungsUrl":"ftp://beispiel.de"}']) {
+    erwartetFehler(() => pruefeKiAntwort(falsch), /JSON|Feld|Datentyp|Angaben|Datum|Link/);
   }
-  wahr(!!zerlegeRechercheAntwort("Bewerbungslink: [Portal](ftp://beispiel.de)").fehler.bewerbungsUrl);
-  wahr(!!zerlegeRechercheAntwort("Kontakt ist allgemein: Januar").fehler.kontaktIstAllgemein);
+  wahr(erzeugeBewerbungsPrompt(leeresProfil(), { ...T1A, anforderungen: "Fiktiver Nachweis" }).text.includes("Fiktiver Nachweis"));
+});
+
+test("Nächster Schritt: jede Tabellenzeile, Daten und Status haben Vorrang", () => {
+  const s = neueStelle({ url: "https://beispiel.de/job" }, HEUTE);
+  const schritt = () => naechsterSchritt(s, HEUTE);
+  gleich(schritt(), "Mit KI ausfüllen");
+  s.fortschritt = "erfassung";
+  gleich(schritt(), "KI-Antwort einfügen");
+  s.fortschritt = "";
+  s.bewerbungsfrist = HEUTE;
+  gleich(schritt(), "Mit KI ausfüllen");
+  s.titel = "Prüfstelle";
+  gleich(schritt(), "Mit KI ausfüllen");
+  s.firma = "Beispiel GmbH";
+  gleich(schritt(), "Mit KI ausfüllen");
+  s.anforderungen = "Beispielanforderung";
+  gleich(schritt(), "Bewerbungs-Prompt kopieren");
+  s.fortschritt = "anschreiben";
+  gleich(schritt(), "Entwurf einfügen");
+  s.anschreibenEntwurf = "Beispiel";
+  gleich(schritt(), "Zum Bewerbungsportal");
+  s.fortschritt = "portal";
+  gleich(schritt(), "Als beworben markieren");
+  wechsleStatus(s, "beworben", HEUTE, HEUTE);
+  gleich(schritt(), "Antwort erfassen");
+  setzeNachfassen(s, HEUTE);
+  gleich(schritt(), "Nachfassen");
+  wechsleStatus(s, "abgelehnt", HEUTE, HEUTE);
+  gleich(schritt(), "Verlauf ansehen");
+});
+
+test("KI-Antwort mit numerischen Stunden und falschen Datums- oder Schaltertypen", () => {
+  gleich(pruefeKiAntwort('{"stunden":20}'), { stunden: "20" });
+  for (const name of ["kontaktIstAllgemein", "bewerbungsfrist", "bewerbungsUrl"]) {
+    erwartetFehler(() => pruefeKiAntwort(JSON.stringify({ [name]: 20 })), /Datentyp/);
+  }
+});
+
+test("Importfehler bei titelloser Stelle nennt Domain und Pfad", () => {
+  const datei = fiktiverExport();
+  Object.assign(datei.daten.stellen[0], { titel: "", url: "https://beispiel.de/jobs/7", stunden: [] });
+  erwartetFehler(() => pruefeImport(JSON.stringify(datei), HEUTE), /beispiel\.de\/jobs\/7.*Stunden/);
 });
 
 /* ---- Ausgabe ---- */

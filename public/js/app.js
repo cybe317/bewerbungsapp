@@ -4,7 +4,8 @@ const ANSICHTEN = {
   neu: ansichtNeu,
   stellen: ansichtUebersicht,
   backup: ansichtBackup,
-  stelle: ansichtStelle,
+  stelle: ansichtSteckbrief,
+  bearbeiten: ansichtStelle,
   profil: ansichtProfil,
   bausteine: ansichtBausteine
 };
@@ -21,7 +22,7 @@ function zeigeAnsicht() {
   inhalt.replaceChildren(ANSICHTEN[route.name](route.parameter));
   passeAlleHoehenAn(inhalt);
   document.querySelectorAll("#navigation a").forEach((link) => {
-    const aktiv = link.dataset.ziel === route.name || (route.name === "stelle" && link.dataset.ziel === "stellen");
+    const aktiv = link.dataset.ziel === route.name || (["stelle", "bearbeiten"].includes(route.name) && link.dataset.ziel === "stellen");
     if (aktiv) link.setAttribute("aria-current", "page");
     else link.removeAttribute("aria-current");
   });

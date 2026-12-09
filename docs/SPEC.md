@@ -1,7 +1,55 @@
 # Bewerbungs-App – Spezifikation
 
-Stand: 2026-12-08 · Phase 3 ·
-**Revision 6 – Recherche-Antwort einfügen, freigegeben.**
+Stand: 2026-12-09 · Revision 7 – Merken und geführte Bewerbung
+
+## Vereinfachter Ablauf (maßgeblich ab Revision 7)
+
+Dieser Abschnitt ersetzt die früheren Vorgaben zur Schnellerfassung, Pflicht
+von Titel/Firma, Recherche-Prompt, Detailansicht und Darstellung der Übersicht.
+Statusregeln, lokale Speicherung, Konfliktschutz und Backup gelten weiter.
+
+- „Link merken“ liest nur auf Tipp und speichert eine gültige URL sofort
+  als Gemerkt. Ein Duplikat öffnet den vorhandenen Steckbrief. Bei fehlender
+  Berechtigung oder ungültigem Link ist manuelles Einfügen möglich. Erst
+  „Mit KI ausfüllen“ schreibt den Erfassungs-Prompt in die Zwischenablage.
+- Der externe Chat erhält den Link und ein JSON-Schema für Titel, Firma,
+  Stunden, Einstieg, Frist, Anzeige, Anforderungen, Originalanzeige,
+  Bewerbungslink, Kontakt, Kontaktart und Quelle. Unbekanntes ist null.
+  Ist der Link unlesbar, fragt der Chat nach dem Anzeigentext.
+- Die App liest ein JSON-Objekt, auch in einem Codeblock oder mit Begleittext. Nur die angefragten Schlüssel sind zulässig. Null,
+  leere und fehlende Werte löschen nichts. Typ-, Datums- oder Linkfehler
+  verwerfen den gesamten Vorschlag. Die Vorschau zeigt nur Änderungen,
+  bei vorhandenen Angaben mit bisherigem und vorgeschlagenem Wert.
+  Endliche Zahlen in Textfeldern werden als Text übernommen. Ein bisher unbekannter Kontakt gilt als neue Angabe. Bei einem Schreibkonflikt lädt die Bestätigung sofort die aktuelle Ansicht.
+  Erst die ausdrückliche Bestätigung speichert. Manuelles Einfügen bleibt möglich.
+- Standardansicht ist der Steckbrief. Titelersatz ist die Domain mit Pfad (bei langen Pfaden mit gekürztem Anfang). Lange
+  Texte sind aufklappbar, leere Werte entfallen. „Bearbeiten“ öffnet die
+  Feldansicht. Anforderungen fließen in den Bewerbungs-Prompt ein.
+- Die Übersicht und der Steckbrief verwenden dieselbe Schrittfunktion.
+  Fällige Karten stehen zuerst, danach bald fällige. Zu jeder Karte gehören
+  Titel oder Domain mit Pfad, vorhandene Firma, Status, Schritt und relevante Termine.
+
+| Zustand (Status hat Vorrang) | Hauptaktion |
+|---|---|
+| Gemerkt, Angaben für das Anschreiben unvollständig | Mit KI ausfüllen |
+| Erfassungs-Prompt angefordert | KI-Antwort einfügen |
+| Gemerkt mit Titel, Firma und mindestens Anzeigentext oder Anforderungen | Bewerbungs-Prompt kopieren |
+| Bewerbungs-Prompt angefordert, Angaben weiterhin vollständig | Entwurf einfügen |
+| Gemerkt mit Entwurf | Zum Bewerbungsportal (ersatzweise Anzeigenlink) |
+| Portal geöffnet, Versand noch offen | Als beworben markieren |
+| Offener Bewerbungsstatus, Nachfassen fällig | Nachfassen |
+| Anderer offener Bewerbungsstatus | Antwort erfassen (erlaubte Statusauswahl) |
+| Endstatus | Verlauf ansehen |
+
+Die optionale Fortschrittsangabe merkt die Rückkehr aus Chat bzw. Portal.
+Nur eine ausdrückliche Versandbestätigung erzeugt „Beworben“. Bestehende
+Stellen und Backups ohne Zusatzfelder bleiben lesbar. Link-only-Stellen,
+Anforderungen und Fortschritt überstehen Neuladen und Export/Import.
+
+Abnahme: Link mit einem Tipp in der App merken, Duplikat und manuellen Weg
+prüfen. JSON mit Begleittext, fehlerhaften und fehlenden Feldern, Vorschau,
+Abbruch und Übernahme prüfen. Steckbrief ohne leere Felder, jede Tabellenzeile,
+fällige Karten sowie Rückkehr nach erneutem Öffnen und Backup prüfen.
 
 Bisheriger Stand: Revision 5 (Rev. 2: Review-Korrekturen; Rev. 3: Status „Nicht
 weiterverfolgt“, getrennte Recherche-Felder, Anschreiben-Entwurf,
@@ -103,8 +151,10 @@ oder mindestens ein Projekt existiert; sonst als **leer**.
 |---|---|---|---|
 | `id` | ID | **Pflicht**, automatisch | |
 | `url` | Text, gültige http/https-URL | **Pflicht** | Link, über den ich die Stelle gefunden habe (z. B. Jobportal). Getrimmte Eingabe; fehlte das Schema, mit vorangestelltem `https://` (siehe 2.1). Keine weitere Normalisierung. Grundlage der Duplikaterkennung. |
-| `titel` | Text | **Pflicht** | Stellentitel |
-| `firma` | Text | **Pflicht** | Firmenname |
+| `titel` | Text | optional, Standard `""` | Stellentitel, ersatzweise Domain in der Anzeige |
+| `firma` | Text | optional, Standard `""` | Firmenname |
+| `anforderungen` | Text | optional, Standard `""` | Für Steckbrief und Bewerbungs-Prompt |
+| `fortschritt` | Text | optional, Standard `""` | Rückkehr aus KI/Portal: `erfassung`, `anschreiben`, `portal` |
 | `anzeigentext` | Text | optional | eingefügter Text der Anzeige |
 | `stunden` | Text | optional | Freitext, z. B. „15–20 h/Woche“ |
 | `einstieg` | Text | optional | Freitext, z. B. „ab sofort“, „01.03.2027“ |
@@ -115,7 +165,7 @@ oder mindestens ein Projekt existiert; sonst als **leer**.
 | `bewerbungsUrl` | Text: `""` oder gültige http/https-URL | optional | Link, über den ich mich bewerbe (Portal, Formular) |
 | `kontakt` | Text | optional | Ansprechperson oder Kontaktadresse, z. B. „Maria Beispiel, HR“ oder „karriere@beispiel-firma.de“ |
 | `kontaktQuelleUrl` | Text: `""` oder gültige http/https-URL | optional | wo der Kontakt steht (Beleg aus der Recherche) |
-| `kontaktIstAllgemein` | Boolean | optional (Standard `false`) | `true`, wenn `kontakt` keine bestimmte Person ist (z. B. Sammeladresse, „HR-Team“) |
+| `kontaktIstAllgemein` | Boolean oder null | optional (Standard `null`) | `true`, wenn `kontakt` keine bestimmte Person ist (z. B. Sammeladresse, „HR-Team“) |
 | `motivation` | Text | optional | warum diese Stelle (fließt in den Prompt) |
 | `anschreibenEntwurf` | Text | optional | eingefügter und weiterbearbeiteter Anschreiben-Entwurf |
 | `nachfassenAutomatisch` | Boolean | **Pflicht**, automatisch (Standard `false`) | `true`, solange `nachfassenAm` der automatische Vorschlag aus 2.6 ist; jede manuelle Änderung von `nachfassenAm` setzt es auf `false`. Kein Formularfeld. |
@@ -158,7 +208,7 @@ ein Boolean)
 
 ## 2. Funktionen
 
-### 2.1 Stelle in ca. 15 Sekunden speichern
+### 2.1 Stelle speichern (historischer Phase-2-Ablauf, ersetzt durch Revision 7)
 
 - Formular „Neue Stelle“ zeigt **nur** die Pflichtfelder `url`, `titel`,
   `firma` und den Button **„Speichern“**. Alles andere wird in der
@@ -202,8 +252,7 @@ ein Boolean)
   - Gruppierung der Felder: *Stelle* (url, titel, firma, stunden,
     einstieg, Daten), *Anzeige* (anzeigentext), *Recherche*
     (originalanzeigeUrl, bewerbungsUrl, kontakt, kontaktQuelleUrl,
-    kontaktIstAllgemein als Schalter „Allgemeiner Kontakt, keine bestimmte
-    Person“), *Bewerbung* (motivation, anschreibenEntwurf), *Notizen*
+    kontaktIstAllgemein als Auswahl „Keine Angabe“, „Ja“ oder „Nein“), *Bewerbung* (motivation, anschreibenEntwurf), *Notizen*
     (notizen, learnings).
   - Button „Speichern“ übernimmt alle Änderungen gemeinsam; gleiche
     Validierung wie 2.1. Bei geänderter URL läuft die Duplikatprüfung
@@ -331,6 +380,7 @@ Abschnitt „Kontakt für die Anrede“:
   `<kontakt> (bestimmte Person – bitte persönlich anreden)`;
 - `kontakt` gesetzt und `kontaktIstAllgemein = true` →
   `<kontakt> (allgemeiner Kontakt – bitte neutrale Anrede verwenden)`;
+- Bei Kontakt mit unbekannter Kontaktart lautet der Zusatz „(Kontaktart unbekannt – bitte neutrale Anrede verwenden)“.
 - `kontakt` leer → `(keine Angabe – bitte neutrale Anrede verwenden)`.
 
 URLs (`url`, `originalanzeigeUrl`, `bewerbungsUrl`, `kontaktQuelleUrl`)
@@ -348,60 +398,13 @@ und `anschreibenEntwurf` sind **nicht** Teil des Bewerbungs-Prompts.
 Zusätzlicher fester Hinweis über der Vorschau: „Dieser Text enthält
 persönliche Angaben aus deinem Profil.“
 
-#### 2.4.2 „Recherche-Prompt kopieren“
+#### 2.4.2 Erfassungs-Prompt
 
-Inhalt: **nur** Link (`stelle.url`), Firma und Titel (keine Profildaten).
-Aufbau:
+„Mit KI ausfüllen“ kopiert den Link und das JSON-Schema aus dem vereinfachten Ablauf. Der Prompt enthält keine Profilangaben.
 
-```
-Bitte recherchiere mit Websuche zu folgender Stellenanzeige:
-Titel: …
-Firma: …
-Link: …
+#### 2.4.3 KI-Antwort einfügen
 
-Verwende nur offizielle Firmenquellen oder die Anzeige selbst. Rate nicht.
-Wenn du etwas nicht belastbar findest, schreibe „nicht gefunden“.
-Antworte genau in diesem Format:
-
-Originalanzeige: <direkter Link zur Anzeige auf der Firmenwebsite>
-Bewerbungslink: <Link zum Bewerbungsportal oder -formular>
-Kontakt: <Name und Funktion der Ansprechperson oder Kontaktadresse>
-Kontakt ist allgemein: <ja, wenn keine bestimmte Person; sonst nein>
-Quelle für den Kontakt: <URL der Seite, auf der der Kontakt steht>
-```
-
-Keine Warnungen (alle drei Angaben sind Pflichtfelder). Die Zeilen der
-Antwort entsprechen 1:1 den Feldern `originalanzeigeUrl`, `bewerbungsUrl`,
-`kontakt`, `kontaktIstAllgemein`, `kontaktQuelleUrl`. Der Nutzer recherchiert gemäß E1 selbst und
-kann die Antwort ab Phase 3 lokal einfügen.
-
-#### 2.4.3 „Recherche-Antwort einfügen“ (Phase 3)
-
-- Der Knopf in der Feldgruppe „Recherche“ liest die Zwischenablage nur
-  auf Tipp. Scheitert der Zugriff, öffnet sich ein leeres Textfeld zum
-  manuellen Einfügen. „Übernehmen“ verarbeitet den Text auf demselben Weg.
-  „Abbrechen“ verwirft den Einfügevorgang.
-- Die reine Funktion `zerlegeRechercheAntwort` ordnet die fünf beschrifteten
-  Zeilen aus 2.4.2 unabhängig von ihrer Reihenfolge zu. Sie ignoriert
-  umgebende Leerzeichen, Groß-/Kleinschreibung der Beschriftungen,
-  Markdown-Fettdruck sowie vorangestellte Aufzählungszeichen. Werte werden
-  am ersten Doppelpunkt von der Beschriftung getrennt. Unbekannte Zeilen
-  werden ignoriert. Für den Schalter gelten ja/true und nein/false unabhängig
-  von Groß-/Kleinschreibung.
-- Linkfelder akzeptieren auch spitze Klammern und Markdown-Links. Beim Schalter zählt das erste Wort, etwa „Ja (Karriere-Team)“. „Nicht gefunden.“ und „(nicht gefunden)“ gelten als fehlend.
-- Die drei Links werden mit `pruefeUrl` geprüft. Fehlende Zeilen, leere
-  Werte, „nicht gefunden“, ungültige Links oder unverständliche Schalterwerte
-  liefern einen Hinweis am jeweiligen Feld und keinen Ersatzwert. Leere
-  Felder bleiben dabei leer, der Schalter behält seinen Formularwert.
-- Maßgeblich sind die aktuellen Formularwerte einschließlich ungespeicherter
-  Änderungen. Würde ein gültiger Wert einen vorhandenen Text oder die
-  Stellung des Schalters ändern, nennt eine gemeinsame Rückfrage die
-  betroffenen Felder. Erst Bestätigen übernimmt die gültigen Werte.
-  Abbrechen lässt das gesamte Formular wie vor dem Tipp.
-- Geänderte Felder markieren das Formular als ungespeichert. Erst der
-  übliche Speichern-Knopf schreibt die geprüften Angaben. Die Verarbeitung
-  läuft lokal ohne Netzwerkanfragen und gibt Text nur über `value` oder
-  `textContent` aus.
+Der Steckbrief verarbeitet das JSON lokal nach den Regeln aus dem vereinfachten Ablauf. Im Bearbeiten-Modus lassen sich die einzelnen Felder manuell ändern.
 
 ### 2.5 Checkliste und Textbausteine
 
@@ -491,7 +494,7 @@ haben):
   wird `nachfassenAm` auf neues Datum + 14 Tage verschoben. Sonst bleibt es.
 - Alle anderen Wechsel ändern `nachfassenAm` nicht.
 
-### 2.7 Übersicht (Phase 3)
+### 2.7 Übersicht (Termine weiterhin gültig, Kartendarstellung gemäß Revision 7)
 
 **Oberer Bereich „Termine“** – zwei Arten von Terminen:
 
@@ -554,14 +557,14 @@ und „Nicht weiterverfolgt“ sind standardmäßig eingeklappt. Leere Gruppen w
    | Datei | gültiges JSON; `app === "bewerbungs-app"`; `formatVersion === 1`; `exportiertAm` gültiger Zeitstempel |
    | `daten` | `profil` Objekt; `stellen` und `textbausteine` Listen |
    | Profil | Textfelder Text; `semester` ganze Zahl 1–30 oder `null`; `wunschStunden` ganze Zahl 1–40 oder `null`; `projekte` Liste; jedes Projekt mit nicht leerem `name`, übrige Felder Text |
-   | Stelle | `id` nicht leer und eindeutig; `url` besteht `pruefeUrl` und ist **unverändert** gültig (http/https mit Schema); `originalanzeigeUrl`, `bewerbungsUrl`, `kontaktQuelleUrl` jeweils `""` oder unverändert gültig wie `url`; `titel`, `firma` nicht leer; optionale Textfelder Text; `kontaktIstAllgemein` und `nachfassenAutomatisch` Boolean; Datumsfelder gültiges Datum oder `null`; `checkliste` (falls vorhanden) Objekt mit drei Booleans |
+   | Stelle | `id` nicht leer und eindeutig; `url` besteht `pruefeUrl` und ist **unverändert** gültig (http/https mit Schema); `originalanzeigeUrl`, `bewerbungsUrl`, `kontaktQuelleUrl` jeweils `""` oder unverändert gültig wie `url`; `titel`, `firma` Text (darf leer sein); optionale Textfelder Text; `kontaktIstAllgemein` Boolean oder null, `nachfassenAutomatisch` Boolean; Datumsfelder gültiges Datum oder `null`; `checkliste` (falls vorhanden) Objekt mit drei Booleans |
    | Statusverlauf | nicht leer; nur bekannte Statuswerte; erster Eintrag `gemerkt`; jeder weitere ein erlaubter Übergang; gültige Daten, aufsteigend, keines nach heute |
    | Duplikate | keine zwei Stellen mit gleicher normalisierter URL (2.2) |
    | Textbaustein | `id` nicht leer und eindeutig; `titel`, `text` nicht leer |
 
    Standardwerte für fehlende Felder: Text `""` (auch die drei
    URL-Zusatzfelder und `anschreibenEntwurf`), Datum/Zahl `null`,
-   `kontaktIstAllgemein: false`, `nachfassenAutomatisch: false`,
+   `kontaktIstAllgemein: null`, `nachfassenAutomatisch: false`,
    `projekte: []`, `checkliste` mit drei `false`.
 3. **Zusammenfassung** vor dem Ersetzen, gegenübergestellt
    „Aktuell → Aus Datei“: Exportdatum, Anzahl Stellen (davon je Status),
@@ -797,7 +800,7 @@ zur Abnahme gehört.
 | T8b | 2 | In der Detailansicht Motivation ändern, **nicht** speichern, Prompt-Button tippen | Rückfrage „Erst speichern?“; „Abbrechen“ öffnet keine Vorschau. Beim Verlassen der Ansicht: „Änderungen verwerfen?“. |
 | T9 | 2 | Leeres Profil, Stelle ohne Anzeigentext und Motivation → „Bewerbungs-Prompt kopieren“ | Warnungen genau: „Profil ist leer“, „Kein Anzeigentext“, „Keine Motivation“ (keine Projekt-Warnung); Felder `(keine Angabe)`; Zeile `Projekte: (keine Angabe)`; Kopieren möglich; kopierter Text = Vorschautext. |
 | T9b | 2 | Profil mit nur Studiengang, keine Projekte, Anzeigentext und Motivation vorhanden | Genau eine Warnung „Keine Projekte im Profil“. |
-| T10 | 2 | „Recherche-Prompt kopieren“ bei vollständigem Profil | Vorschau enthält Titel, Firma, Link, das Antwortformat mit den fünf Zeilen (Originalanzeige, Bewerbungslink, Kontakt, Kontakt ist allgemein, Quelle für den Kontakt) und **keine** Profildaten; kopierter Text = Vorschautext. |
+| T10 | 2 | „Mit KI ausfüllen“ bei vollständigem Profil | Prompt enthält den Link, das JSON-Schema und **keine** Profildaten; kopierter Text = Vorschautext. |
 | T10b | 2 | App per `file://` geöffnet (oder Zwischenablage-Berechtigung verweigert): „Aus Zwischenablage einfügen“ und „Kopieren“ tippen | Hinweis „Bitte Link manuell einfügen“ + Fokus im Link-Feld; bzw. Hinweis „Text markieren und manuell kopieren“ + Textfeld vollständig markiert. Keine Fehlermeldung in der Konsole, die die App blockiert. |
 | T10c | 2 | Recherche-Felder: `bewerbungsUrl = "kein link"` → Speichern; danach `originalanzeigeUrl = "https://beispiel-firma.de/karriere/jobs/1"`, `bewerbungsUrl = "beispiel-firma.de/bewerben"`, `kontakt = "karriere@beispiel-firma.de"`, `kontaktIstAllgemein = true`, `kontaktQuelleUrl = "https://beispiel-firma.de/karriere"` → Speichern | Erst Fehlermeldung am Feld, nichts gespeichert; dann gespeichert mit `bewerbungsUrl = "https://beispiel-firma.de/bewerben"`; die drei Recherche-Links `originalanzeigeUrl`, `bewerbungsUrl` und `kontaktQuelleUrl` sind klickbar (zusätzlich wie immer der Stellenlink `url`); Bewerbungs-Prompt enthält `karriere@beispiel-firma.de (allgemeiner Kontakt – bitte neutrale Anrede verwenden)`. |
 | T10d | 2 | Wie T10c, aber `kontakt = "Maria Beispiel, HR"`, `kontaktIstAllgemein = false`; danach `kontakt` leeren | Prompt-Zeile `Maria Beispiel, HR (bestimmte Person – bitte persönlich anreden)`; nach dem Leeren `(keine Angabe – bitte neutrale Anrede verwenden)`. Keine Recherche-URL im Bewerbungs-Prompt. |
@@ -858,20 +861,20 @@ zur Abnahme gehört.
 | T24b | 3 | Datei aus T23 in ein Profil mit 1 anderer Stelle importieren → Ersetzen | Danach genau die 3 Stellen aus der Datei; die vorherige Stelle ist weg. |
 | T25 | 3 | Abgeschnittene JSON-Datei importieren | „Datei ist kein gültiges JSON“, Daten unverändert. |
 | T26 | 3 | Gültiges JSON mit: Stelle ohne `firma` / Status `"unbekannt"` / Verlauf beginnt mit `angebot` / `url: "javascript:alert(1)"` / Datum `2026-02-30` / doppelte Baustein-ID / zwei Stellen mit gleicher normalisierter URL / `semester: 0` / `checkliste.lebenslaufAktuell: "ja"` / `bewerbungsUrl: "javascript:alert(1)"` / `kontaktIstAllgemein: "ja"` / Verlauf `gemerkt → zurueckgezogen` | Jeweils Meldung mit betroffenem Eintrag und Feld, Daten unverändert. |
-| T27 | 3 | Gültige Datei, in der einer Stelle `notizen`, `nachfassenAm`, `checkliste`, `originalanzeigeUrl`, `bewerbungsUrl`, `kontakt`, `kontaktQuelleUrl`, `kontaktIstAllgemein` und `anschreibenEntwurf` fehlen | Import möglich; danach Textfelder `""`, `nachfassenAm = null`, `kontaktIstAllgemein = false`, `checkliste` drei `false`. |
+| T27 | 3 | Gültige Datei, in der einer Stelle `notizen`, `nachfassenAm`, `checkliste`, `originalanzeigeUrl`, `bewerbungsUrl`, `kontakt`, `kontaktQuelleUrl`, `kontaktIstAllgemein` und `anschreibenEntwurf` fehlen | Import möglich; danach Textfelder `""`, `nachfassenAm = null`, `kontaktIstAllgemein = null`, `checkliste` drei `false`. |
 | T28 | 3 | Import geprüft, Zusammenfassung angezeigt → „Abbrechen“ | Keine Änderung. |
 | T29 | 3 | Mindestens 1 Stelle, Export am 2026-12-07; Anzeige mit `heute = 2026-12-21` und `heute = 2026-12-22` | „vor 14 Tagen“ nicht hervorgehoben / „vor 15 Tagen“ hervorgehoben. Ohne jeden Export: „Noch nie exportiert“, hervorgehoben. |
 | T30 | 3 | Netzwerk-Tab während Statuswechsel, Export und Import | Keine Netzwerkanfragen. |
 
-### 5.6 Recherche-Antwort einfügen (Phase 3)
+### 5.6 KI-Antwort einfügen
 
-| # | Ph. | Eingabe / Ausgangslage | Erwartetes Ergebnis |
-|---|---|---|---|
-| T31 | 3 | Leere Recherche-Felder. Fünf Zeilen gemäß 2.4.2 mit den Werten `beispiel-firma.de/job/7`, `https://beispiel-firma.de/portal`, `Team Beispiel`, `JA`, `https://beispiel-firma.de/kontakt`. Einfügen und bestätigen. | Alle fünf Werte im Formular, erster Link mit `https://`, Schalter an. Formular ungespeichert, Speicher unverändert. Erst nach „Speichern“ und Neuladen erscheinen alle fünf Werte erneut. |
-| T32 | 3 | Zeilen in umgekehrter Reihenfolge mit Präfix `- `, Beschriftungen wie `**KONTAKT:**`; Schalter nacheinander mit `true`, `nein`, `FALSE`. | Gleiche Zuordnung wie T31. Schalterwerte der Zerlegung sind der Reihe nach `true`, `false`, `false`. |
-| T33 | 3 | Nur `Originalanzeige: ftp://beispiel-firma.de/7`, `Kontakt: nicht gefunden` und `Kontakt ist allgemein: vielleicht`; bisherige Quelle `https://beispiel-firma.de/team`. | Hinweise an allen fünf Feldern, Quelle bleibt erhalten, übrige Textfelder leer, Schalter unverändert. |
-| T34 | 3 | Ungespeicherter Kontakt „Team A“, Antwort mit „Team B“ und neuem Bewerbungslink. Erst abbrechen, dann wiederholen und bestätigen. | Rückfrage nennt Kontakt. Abbrechen erhält „Team A“ und den bisherigen Link. Bestätigen übernimmt beide neuen Werte nur ins Formular. |
-| T35 | 3 | Zwischenablage verweigert; manuell nur `Kontakt: <b>Team Beispiel</b>` einfügen. | Textfeld öffnet sich. „Übernehmen“ zeigt den Kontakt samt spitzen Klammern wörtlich, Hinweise an den vier fehlenden Feldern. Kein Netzaufruf und keine Speicherung. |
+| Fall | Eingabe | Erwartetes Ergebnis |
+|---|---|---|
+| T31 | Nur Link und Frist, anschließend Titel und Firma ergänzen | Bis zusätzlich Anzeigentext oder Anforderungen vorliegen, lautet die Empfehlung „Mit KI ausfüllen“. |
+| T32 | JSON mit Stunden als Zahl 20 | Die Vorschau zeigt 20, nach Übernahme ist der gespeicherte Wert der Text „20“. |
+| T33 | JSON mit numerischer Frist | Die gesamte Antwort wird abgelehnt. |
+| T34 | Bei unbekannter Kontaktart true einfügen, danach false vorschlagen | Zuerst „Übernehmen“, beim zweiten Vorschlag „Bisher: Ja“ und „Änderungen bestätigen“. |
+| T35 | Eine andere Instanz speichert zwischen Vorschau und Bestätigung | Der aktuelle Stand erscheint bei der ersten Bestätigung oder bereits durch das Speicherereignis. Die fremde Änderung bleibt erhalten. |
 
 ---
 
@@ -880,7 +883,7 @@ zur Abnahme gehört.
 ### Phase 2 – Speichern und Schreiben
 
 - [ ] Eine Stelle lässt sich auf dem iPhone in ca. 15 Sekunden speichern
-      (Link aus Zwischenablage, Titel, Firma, Speichern).
+      (kopierter Link, ein Tipp auf „Link merken“).
 - [ ] Ungültige Eingaben werden abgewiesen, gespeicherte URL wie
       spezifiziert (T2–T4).
 - [ ] Duplikate werden gemäß 2.2 erkannt, auch beim Bearbeiten (T5–T7c).
@@ -907,12 +910,9 @@ zur Abnahme gehört.
 in der Home-Bildschirm-App):
 
 1. Tag 1: Eine **echte** Stelle in ca. 15 Sekunden speichern
-   (Link aus Zwischenablage, Titel, Firma).
-2. Recherche-Prompt kopieren, in Claude/ChatGPT mit Websuche ausführen und
-   das Ergebnis in `originalanzeigeUrl`, `bewerbungsUrl`, `kontakt`,
-   `kontaktQuelleUrl`, `kontaktIstAllgemein` eintragen; speichern.
-3. Anzeigentext und Motivation ergänzen, Bewerbungs-Prompt erzeugen und
-   kopieren, in Claude/ChatGPT ausführen.
+   (kopierter Link, ein Tipp auf „Link merken“).
+2. „Mit KI ausfüllen“ wählen, den Prompt im externen Chat ausführen und die JSON-Antwort im Steckbrief einfügen. Vorschau prüfen und bestätigen.
+3. Sobald Titel, Firma und Anzeigentext oder Anforderungen vorliegen, den Bewerbungs-Prompt kopieren und im Chat ausführen.
 4. Den erhaltenen Anschreiben-Entwurf in `anschreibenEntwurf` einfügen
    und speichern. App schließen.
 5. Tag 2: App über das Home-Bildschirm-Symbol öffnen, Stelle über die
@@ -923,8 +923,7 @@ Bestanden, wenn alle Schritte ohne Datenverlust und ohne Umweg gelingen.
 
 **Datenwege bei A1 (bewusst):** Die **App** speichert die echten Daten
 nur lokal auf dem iPhone. In Schritt 2 und 3 übermittle **ich selbst** per
-Einfügen Daten an Claude/ChatGPT: beim Recherche-Prompt Titel, Firma und
-Link der Stelle, beim Bewerbungs-Prompt zusätzlich Anzeigentext,
+Einfügen Daten an Claude/ChatGPT: beim Erfassungs-Prompt den Link der Stelle, beim Bewerbungs-Prompt zusätzlich Anzeigentext,
 Motivation, Kontakt und mein Profil. Das ist der vorgesehene Gebrauch der
 App (SPEC 3). Wer das für A1 vermeiden will, führt Schritt 2 und 3 mit
 einer fiktiven Stelle aus und fügt das Ergebnis trotzdem in die echte

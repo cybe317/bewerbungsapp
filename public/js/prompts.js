@@ -21,6 +21,7 @@ function projektZeilen(projekte) {
 function anredeZeile(stelle) {
   const kontakt = (stelle.kontakt || "").trim();
   if (kontakt === "") return "(keine Angabe – bitte neutrale Anrede verwenden)";
+  if (stelle.kontaktIstAllgemein == null) return kontakt + " (Kontaktart unbekannt – bitte neutrale Anrede verwenden)";
   if (stelle.kontaktIstAllgemein) return kontakt + " (allgemeiner Kontakt – bitte neutrale Anrede verwenden)";
   return kontakt + " (bestimmte Person – bitte persönlich anreden)";
 }
@@ -45,6 +46,7 @@ function erzeugeBewerbungsPrompt(profil, stelle) {
     "Firma: " + oderKeineAngabe(stelle.firma),
     "Anzeigentext:",
     oderKeineAngabe(stelle.anzeigentext),
+    "Anforderungen: " + oderKeineAngabe(stelle.anforderungen),
     "",
     "## Mein Profil",
     "Studiengang: " + oderKeineAngabe(profil.studiengang),
@@ -72,20 +74,4 @@ function erzeugeBewerbungsPrompt(profil, stelle) {
     warnungen: bewerbungsWarnungen(profil, stelle),
     hinweis: "Dieser Text enthält persönliche Angaben aus deinem Profil."
   };
-}
-
-function erzeugeRecherchePrompt(stelle) {
-  const zeilen = [
-    "Bitte recherchiere mit Websuche zu folgender Stellenanzeige:",
-    "Titel: " + oderKeineAngabe(stelle.titel),
-    "Firma: " + oderKeineAngabe(stelle.firma),
-    "Link: " + oderKeineAngabe(stelle.url),
-    "",
-    "Verwende nur offizielle Firmenquellen oder die Anzeige selbst. Rate nicht. " +
-      "Wenn du etwas nicht belastbar findest, schreibe „nicht gefunden“.",
-    "Antworte genau in diesem Format:",
-    "",
-    ...RECHERCHE_ZEILEN.map(([, label, beschreibung]) => label + ": <" + beschreibung + ">")
-  ];
-  return { text: zeilen.join("\n"), warnungen: [], hinweis: "" };
 }

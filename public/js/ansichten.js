@@ -40,7 +40,7 @@ function externerLink(url, text) {
 }
 
 function stellenName(stelle) {
-  return stelle.titel + " – " + stelle.firma;
+  return [stellenTitel(stelle), stelle.firma].filter(Boolean).join(" – ");
 }
 
 let meldungsTimer = null;
@@ -77,7 +77,7 @@ function sperreBedienung(gesperrt) {
 let speichertGerade = false;
 const WARTETEXT = "Wird gespeichert – wartet auf ein anderes Fenster der App …";
 
-async function aendereOderMelde(fn, erfolgsText, importBestaetigt = false) {
+async function aendereOderMelde(fn, erfolgsText, importBestaetigt = false, beiKonflikt) {
   if (speichertGerade) return false;
   speichertGerade = true;
   const fokus = document.activeElement;
@@ -94,7 +94,8 @@ async function aendereOderMelde(fn, erfolgsText, importBestaetigt = false) {
     sperreBedienung(false);
     if (fokus && fokus.isConnected && typeof fokus.focus === "function") fokus.focus({ preventScroll: true });
   }
-  if (!ergebnis.ok) zeigeMeldung(FEHLERTEXTE[ergebnis.grund], "fehler");
+  if (!ergebnis.ok && ergebnis.grund === "konflikt" && beiKonflikt) beiKonflikt();
+  else if (!ergebnis.ok) zeigeMeldung(FEHLERTEXTE[ergebnis.grund], "fehler");
   else if (erfolgsText) zeigeMeldung(bestaetigung(erfolgsText, ergebnis));
   else if (document.getElementById("meldung").textContent === WARTETEXT) document.getElementById("meldung").hidden = true;
   return ergebnis.ok;
@@ -145,7 +146,10 @@ function feldElement(feld, wert, praefix) {
       beiInput: feld.gross ? () => passeHoeheAn(eingabe) : undefined
     });
   } else if (feld.typ === "schalter") {
-    eingabe = el("input", { id, name: feld.name, type: "checkbox", checked: !!wert });
+    eingabe = el("select", { id, name: feld.name },
+      el("option", { value: "", text: "Keine Angabe" }),
+      el("option", { value: "true", text: "Ja" }), el("option", { value: "false", text: "Nein" }));
+    eingabe.value = wert == null ? "" : String(wert);
   } else {
     const typen = { url: "url", datum: "date", zahl: "text", text: "text" };
     eingabe = el("input", {
@@ -160,9 +164,6 @@ function feldElement(feld, wert, praefix) {
   }
   const fehler = el("span", { klasse: "feldfehler", "data-fehler-fuer": feld.name, "aria-live": "polite" });
   const beschriftung = feld.label + (feld.pflicht ? " *" : "");
-  if (feld.typ === "schalter") {
-    return el("div", { klasse: "feld schalter" }, el("label", { for: id }, eingabe, " " + beschriftung), fehler);
-  }
   return el("div", { klasse: "feld" },
     el("label", { for: id, text: beschriftung }),
     feld.hinweis ? el("small", { text: feld.hinweis }) : null,
@@ -176,7 +177,8 @@ function leseFormular(felder, container) {
   felder.forEach((f) => {
     const eingabe = container.querySelector('[name="' + f.name + '"]');
     if (!eingabe) return;
-    eingaben[f.name] = f.typ === "schalter" ? eingabe.checked : eingabe.value;
+    if (f.typ === "schalter" && !eingabe.value) { eingaben[f.name] = null; return; }
+    eingaben[f.name] = f.typ === "schalter" ? eingabe.value === "true" : eingabe.value;
   });
   return eingaben;
 }
@@ -262,61 +264,46 @@ function duplikatHinweis(duplikat) {
 }
 
 function ansichtNeu() {
-  const ergebnis = el("div", { klasse: "ergebnis", "aria-live": "polite" });
-  const urlFeld = feldElement(PFLICHT_FELDER[0], "", "neu");
-  const urlEingabe = urlFeld.querySelector("input");
-
-  const einfuegen = el("button", {
-    type: "button",
-    klasse: "zweit",
-    text: "Aus Zwischenablage einfügen",
-    beiClick: async () => {
-      try {
-        const text = await navigator.clipboard.readText();
-        urlEingabe.value = text.trim();
-        setzeUngespeichert(true);
-      } catch (fehler) {
-        zeigeMeldung("Bitte Link manuell einfügen", "fehler");
-        urlEingabe.focus();
-      }
-    }
-  });
-  urlFeld.insertBefore(einfuegen, urlFeld.querySelector(".feldfehler"));
-
-  const formular = el("form", { noValidate: true, klasse: "formular" },
-    urlFeld,
-    PFLICHT_FELDER.slice(1).map((f) => feldElement(f, "", "neu")),
-    el("button", { type: "submit", klasse: "haupt", text: "Speichern" })
-  );
-
-  formular.addEventListener("input", () => setzeUngespeichert(true));
-
-  formular.addEventListener("submit", async (ereignis) => {
-    ereignis.preventDefault();
-    ergebnis.replaceChildren();
-    const daten = datenspeicher.lesen();
-    const pruefung = pruefeStelle(PFLICHT_FELDER, leseFormular(PFLICHT_FELDER, formular), daten.stellen, null);
-    zeigeFeldfehler(formular, pruefung.fehler);
+  const feld = feldElement(PFLICHT_FELDER[0], "", "neu");
+  const eingabe = feld.querySelector("input");
+  const manuell = el("form", { hidden: true, noValidate: true, klasse: "formular" }, feld,
+    el("button", { type: "submit", klasse: "haupt", text: "Link speichern" }));
+  function zeigeEingabe() {
+    manuell.hidden = false;
+    eingabe.focus();
+  }
+  async function merken(text) {
+    const pruefung = pruefeStelle(PFLICHT_FELDER, { url: text }, datenspeicher.lesen().stellen, null);
     if (pruefung.duplikat) {
-      ergebnis.append(duplikatHinweis(pruefung.duplikat));
+      setzeUngespeichert(false);
+      location.hash = "#/stelle/" + encodeURIComponent(pruefung.duplikat.id);
+      zeigeMeldung("Bereits gemerkt");
       return;
     }
-    if (!pruefung.ok) return;
+    if (!pruefung.ok) {
+      zeigeEingabe();
+      zeigeFeldfehler(manuell, pruefung.fehler);
+      return;
+    }
     const stelle = neueStelle(pruefung.werte, heuteLokal());
-    if (!(await aendereOderMelde((d) => { d.stellen.push(stelle); }))) return;
-    formular.reset();
-    setzeUngespeichert(false);
-    ergebnis.append(el("div", { klasse: "kasten erfolg" },
-      el("p", { text: bestaetigung("Gespeichert: " + stellenName(stelle), { nurSitzung: nurSitzung() }) }),
-      el("a", { href: "#/stelle/" + encodeURIComponent(stelle.id), text: "Details ergänzen" })
-    ));
-  });
-
-  return el("section", {},
-    el("h1", { text: "Neue Stelle" }),
-    formular,
-    ergebnis
-  );
+    if (await aendereOderMelde((daten) => { daten.stellen.push(stelle); }, "Gemerkt")) {
+      setzeUngespeichert(false);
+      location.hash = "#/stelle/" + encodeURIComponent(stelle.id);
+    } else {
+      zeigeEingabe();
+      eingabe.value = text;
+      setzeUngespeichert(true);
+    }
+  }
+  manuell.addEventListener("input", () => setzeUngespeichert(true));
+  manuell.addEventListener("submit", (ereignis) => { ereignis.preventDefault(); merken(eingabe.value); });
+  return el("section", {}, el("h1", { text: "Neue Stelle" }),
+    aktionsknopf("Link merken", async () => {
+      let text;
+      try { text = await navigator.clipboard.readText(); }
+      catch { zeigeEingabe(); return; }
+      if (manuell.isConnected) await merken(text);
+    }, "haupt"), aktionsknopf("Link manuell einfügen", zeigeEingabe), manuell);
 }
 
 /* ---- Ansicht: Stelle (SPEC 2.1a, 2.4, 2.5) ---- */
@@ -335,7 +322,6 @@ function ansichtStelle(id) {
     const felder = STELLEN_FELDER.filter((f) => f.gruppe === gruppe);
     formular.append(el("fieldset", {},
       el("legend", { text: gruppe }),
-      gruppe === "Recherche" ? rechercheEinfuegen(formular) : null,
       felder.map((f) => {
         const element = feldElement(f, stelle[f.name], "stelle");
         if (f.typ === "url") {
@@ -390,9 +376,7 @@ function ansichtStelle(id) {
     }, "Gespeichert");
     if (!ok) return false;
     setzeUngespeichert(false);
-    const position = window.scrollY;
-    erneuereGespeichertesFormular(formular);
-    window.scrollTo(0, position);
+    location.hash = "#/stelle/" + encodeURIComponent(id);
     return true;
   }
 
@@ -400,29 +384,6 @@ function ansichtStelle(id) {
     ereignis.preventDefault();
     speichern();
   });
-
-  /* Prompts nutzen den gespeicherten Stand. */
-  function mitGespeichertemStand(aktion) {
-    return async () => {
-      if (ungespeichert) {
-        if (!confirm("Du hast ungespeicherte Änderungen. Erst speichern und dann fortfahren?")) return;
-        if (!(await speichern())) return;
-      }
-      const daten = datenspeicher.lesen();
-      aktion(daten, daten.stellen.find((s) => s.id === id));
-    };
-  }
-
-  const promptKnoepfe = el("div", { klasse: "knopfreihe" },
-    el("button", {
-      type: "button", klasse: "haupt", text: "Bewerbungs-Prompt kopieren",
-      beiClick: mitGespeichertemStand((d, s) => oeffneVorschau("Bewerbungs-Prompt", erzeugeBewerbungsPrompt(d.profil, s)))
-    }),
-    el("button", {
-      type: "button", klasse: "zweit", text: "Recherche-Prompt kopieren",
-      beiClick: mitGespeichertemStand((d, s) => oeffneVorschau("Recherche-Prompt", erzeugeRecherchePrompt(s)))
-    })
-  );
 
   const checkliste = el("fieldset", { klasse: "checkliste" },
     el("legend", { text: "Checkliste" }),
@@ -460,10 +421,9 @@ function ansichtStelle(id) {
 
   return el("section", {},
     el("p", {}, el("a", { href: "#/stellen", text: "← Übersicht" })),
-    el("h1", { text: stelle.titel }),
+    el("h1", { text: stellenTitel(stelle) }),
     el("p", { klasse: "unterzeile" }, stelle.firma, quelle ? " · " : "", quelle),
-    statusBereich(stelle),
-    promptKnoepfe,
+    el("a", { href: "#/stelle/" + encodeURIComponent(id), text: "Zum Steckbrief" }),
     checkliste,
     ergebnis,
     formular,

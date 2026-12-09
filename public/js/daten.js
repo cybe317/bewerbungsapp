@@ -7,14 +7,15 @@ const FORMAT_VERSION = 1;
    Prüfung und das Formular der Detailansicht. */
 const STELLEN_FELDER = [
   { name: "url", label: "Link zur Anzeige", typ: "url", pflicht: true, gruppe: "Stelle" },
-  { name: "titel", label: "Titel", typ: "text", pflicht: true, gruppe: "Stelle" },
-  { name: "firma", label: "Firma", typ: "text", pflicht: true, gruppe: "Stelle" },
+  { name: "titel", label: "Titel", typ: "text", gruppe: "Stelle" },
+  { name: "firma", label: "Firma", typ: "text", gruppe: "Stelle" },
   { name: "stunden", label: "Stunden", typ: "text", gruppe: "Stelle", hinweis: "z. B. 15–20 h/Woche" },
   { name: "einstieg", label: "Einstieg", typ: "text", gruppe: "Stelle", hinweis: "z. B. ab sofort" },
   { name: "veroeffentlichtAm", label: "Veröffentlicht am", typ: "datum", gruppe: "Stelle" },
   { name: "bewerbungsfrist", label: "Bewerbungsfrist", typ: "datum", gruppe: "Stelle" },
   { name: "nachfassenAm", label: "Nachfassen am", typ: "datum", gruppe: "Stelle" },
   { name: "anzeigentext", label: "Anzeigentext", typ: "langtext", gruppe: "Anzeige" },
+  { name: "anforderungen", label: "Anforderungen", typ: "langtext", gruppe: "Anzeige" },
   { name: "originalanzeigeUrl", label: "Originalanzeige (Firmenwebsite)", typ: "url", gruppe: "Recherche" },
   { name: "bewerbungsUrl", label: "Bewerbungslink", typ: "url", gruppe: "Recherche" },
   { name: "kontakt", label: "Kontakt", typ: "text", gruppe: "Recherche", hinweis: "Name und Funktion oder Kontaktadresse" },
@@ -65,7 +66,7 @@ const PROJEKT_FELDER = [
 
 function standardwert(typ) {
   if (typ === "datum" || typ === "zahl") return null;
-  if (typ === "schalter") return false;
+  if (typ === "schalter") return null;
   return "";
 }
 
@@ -103,8 +104,9 @@ function neueStelle(pflichtangaben, heute) {
   const stelle = { id: neueId() };
   STELLEN_FELDER.forEach((f) => { stelle[f.name] = standardwert(f.typ); });
   stelle.url = pflichtangaben.url;
-  stelle.titel = pflichtangaben.titel;
-  stelle.firma = pflichtangaben.firma;
+  stelle.titel = pflichtangaben.titel || "";
+  stelle.firma = pflichtangaben.firma || "";
+  stelle.fortschritt = "";
   stelle.checkliste = leereCheckliste();
   stelle.statusVerlauf = [{ status: "gemerkt", datum: heute }];
   stelle.nachfassenAutomatisch = false;
@@ -138,8 +140,11 @@ function pruefeGespeicherteStruktur(d) {
       const s = d.stellen[i];
       const wo = "Stelle " + (i + 1);
       if (!istObjekt(s)) return wo + " ist kein Objekt";
-      for (const feld of ["id", "url", "titel", "firma"]) {
+      for (const feld of ["id", "url"]) {
         if (!istNichtleererText(s[feld])) return wo + ": " + feld + " fehlt";
+      }
+      for (const feld of ["titel", "firma"]) {
+        if (typeof s[feld] !== "string") return wo + ": " + feld + " fehlt oder ist kein Text";
       }
       if (!Array.isArray(s.statusVerlauf) || s.statusVerlauf.length === 0 || !s.statusVerlauf.every(istObjekt)) {
         return wo + ": statusVerlauf fehlt oder ist ungültig";
@@ -171,6 +176,7 @@ function ergaenzeStandardwerte(daten) {
       STELLEN_FELDER.forEach((f) => {
         if (!(f.name in stelle)) stelle[f.name] = standardwert(f.typ);
       });
+      if (!("fortschritt" in stelle)) stelle.fortschritt = "";
       stelle.checkliste = Object.assign(leereCheckliste(), s.checkliste || {});
       if (!("nachfassenAutomatisch" in stelle)) stelle.nachfassenAutomatisch = false;
       return stelle;
@@ -195,7 +201,7 @@ function profilIstLeer(profil) {
 
 function pruefeFeld(feld, roh, fehler, werte) {
   if (feld.typ === "schalter") {
-    werte[feld.name] = roh === true;
+    werte[feld.name] = roh ?? null;
     return;
   }
   const text = typeof roh === "string" ? roh.trim() : "";

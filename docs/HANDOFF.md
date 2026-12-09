@@ -1,9 +1,15 @@
 # Handoff
 
-Stand: 2026-12-08 · Phase 3 lokal auf `phase-3`, bereit zum Review. Phase 2 veröffentlicht unter
-https://cybe317.github.io/bewerbungsapp/ · wartet auf Praxistest A1
+Stand: 2026-12-09 · Phase 3 auf `origin/main` (26720b3). Revision 7 liegt lokal auf `main` zum Review vor.
 
 ## Erledigt
+
+- Reviewkorrekturen vom 09.12.: Für die Anschreiben-Empfehlung sind Titel, Firma und Anzeigentext oder Anforderungen erforderlich. Titellose Stellen zeigen den Pfad. Die Erfassung verwendet ausschließlich JSON. Kontaktart kann unbekannt sein. Eine überholte Vorschau wird beim ersten Konflikt aktualisiert.
+- 55/55 Logiktests bestanden. Zwei echte Chrome-Tabs, verspätete Konflikterkennung, ausgefüllter Steckbrief, 390-Pixel-Ansicht und Backup im zweiten Browserprofil geprüft. Unabhängige Nachprüfung vor Commit und iPhone-Test offen.
+
+- Link allein merken, KI-Antwort mit Vorschau übernehmen und Stellen im Steckbrief öffnen. Übersicht und Steckbrief zeigen denselben nächsten Schritt.
+- 55 von 55 Logiktests bestanden. In Chrome bei 390 Pixel Breite den Ablauf vom Link bis zur Versandbestätigung mit fiktiven Daten geprüft, einschließlich Duplikat, manueller Eingabe und Abbruch beim Überschreiben.
+- Einen mit Phase 3 erzeugten Bestand geladen und bestehende Feldwerte verglichen. Ein Export stellte im zweiten Browserprofil den geprüften Bestand wieder her.
 - Reviewkorrekturen vom 08.12.: Detailänderungen werden feldweise übernommen.
   T16e mit echten Chrome-Tabs und fiktiven Daten bestanden. Notiz, Status,
   Nachfasstermin und Automatik blieben nach Konflikt und erneutem Speichern erhalten.
@@ -135,7 +141,7 @@ https://cybe317.github.io/bewerbungsapp/ · wartet auf Praxistest A1
   zwei Tage) – nur der Nutzer selbst; hier nur „bestanden/nicht bestanden“ vermerken.
 - T11e (Home-Bildschirm-Banner/Start) und „15 Sekunden“ nur auf echtem
   iPhone prüfbar.
-- Review durch Claude Code gegen SPEC 6 und die Abnahmekriterien.
+- Review gegen SPEC Revision 7 vor dem Commit. Auf einem echten iPhone stehen insbesondere Zwischenablage, Wechsel zum Chat und Rückkehr zur App aus.
 - Optional: Actions im Workflow auf Node-24-Versionen anheben (GitHub
   warnt, dass `checkout@v4`, `deploy-pages@v4`, `upload-artifact@v4` noch
   Node 20 nutzen; läuft derzeit trotzdem).

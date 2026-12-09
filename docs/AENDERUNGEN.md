@@ -1,3 +1,43 @@
+## 2026-12-09 – Reviewkorrekturen an Schrittfolge, KI-Vorschau und Import
+
+- **Wer:** Codex
+- **Was:** Mindestangaben für Anschreiben festgelegt, Pfad als Titelersatz ergänzt, altes Zeilenformat entfernt. Numerische Textwerte und unbekannte Kontaktart unterstützt. Bei Konflikt aktualisiert die Bestätigung den Steckbrief sofort.
+- **Warum:** Der nächste Schritt soll mit den vorhandenen Daten ausführbar sein. Die Vorschau unterscheidet erstmalige Angaben von Ersetzungen.
+- **Dateien:** public/js/bewerbung.js, public/js/steckbrief.js, public/js/ansichten.js, public/js/phase3-ansichten.js, public/js/recherche.js (entfernt), public/js/backup.js, public/js/daten.js, public/js/prompts.js, public/css/stil.css, public/index.html, tests/tests.html, tests/tests.js, docs/SPEC.md, docs/HANDOFF.md
+- **Geprüft:** 55/55 Logiktests, Gesamtweg in Chrome, Schreibkonflikt vor Zustellung des Speicherereignisses sowie automatische Übernahme zwischen zwei Tabs. Altbestand und Export/Import mit fiktiven Daten bestanden.
+
+## 2026-12-09 – Stellen per Link merken
+
+- **Wer:** Codex
+- **Was:** Eine URL genügt. Duplikate öffnen den vorhandenen Eintrag.
+- **Warum:** Eine Anzeige lässt sich beim Stöbern sofort ablegen.
+- **Dateien:** public/js/ansichten.js, public/js/daten.js, public/js/backup.js
+- **Geprüft:** Link, Duplikat, manuelle Eingabe, Altbestand und Backup in Chrome geprüft.
+
+## 2026-12-09 – KI-Erfassung mit Vorschau
+
+- **Wer:** Codex
+- **Was:** Erfassungs-Prompt und lokalen JSON-Import ergänzt. Die Vorschau zeigt bisherige und vorgeschlagene Angaben.
+- **Warum:** Anzeigendaten lassen sich ohne Abtippen prüfen und übernehmen.
+- **Dateien:** public/js/bewerbung.js, public/js/steckbrief.js, public/js/prompts.js
+- **Geprüft:** Fehlerhafte Antwort, Vorschau, Überschreibabbruch und Übernahme geprüft.
+
+## 2026-12-09 – Steckbrief und nächster Schritt
+
+- **Wer:** Codex
+- **Was:** Lesen und Bearbeiten getrennt. Eine gemeinsame Funktion bestimmt die Hauptaktion.
+- **Warum:** Leere Felder entfallen beim Lesen und der nächste Schritt ist direkt erreichbar.
+- **Dateien:** public/js/steckbrief.js, public/js/bewerbung.js, public/js/app.js, public/css/stil.css, public/index.html
+- **Geprüft:** Steckbrief, Entwurf, Portalaktion und Versandbestätigung in Chrome geprüft.
+
+## 2026-12-09 – Übersicht und Abnahme
+
+- **Wer:** Codex
+- **Was:** Kompakte Karten nach Fälligkeit sortiert und Abnahmefälle ergänzt.
+- **Warum:** Dringende Stellen und nächste Schritte sind schon in der Übersicht sichtbar.
+- **Dateien:** public/js/phase3-ansichten.js, tests/tests.html, tests/tests.js, docs/SPEC.md, docs/HANDOFF.md
+- **Geprüft:** Fällige Karte an erster Stelle. 55 Logiktests bestanden. Mobilansicht mit 390 Pixel Breite geprüft.
+
 ## 2026-12-08 – Feldweises Speichern im Stellendetail
 - **Wer:** Codex
 - **Was:** Formularwerte beim Öffnen festhalten und nur Änderungen übernehmen.

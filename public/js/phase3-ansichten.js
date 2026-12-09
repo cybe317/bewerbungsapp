@@ -2,41 +2,6 @@ function aktionsknopf(text, aktion, klasse = "zweit") {
   return el("button", { type: "button", klasse, text, beiClick: aktion });
 }
 
-function rechercheEinfuegen(formular) {
-  const bereich = el("div", { klasse: "recherche-einfuegen" });
-  const manuell = el("textarea", { rows: 6, "aria-label": "Recherche-Antwort" });
-  function uebernehmen(text) {
-    if (!formular.isConnected || speichertGerade) return;
-    const { werte, fehler } = zerlegeRechercheAntwort(text);
-    const ersetzt = [];
-    const aenderungen = [];
-    for (const [name, label] of RECHERCHE_ZEILEN) {
-      if (!(name in werte)) continue;
-      const feld = formular.elements.namedItem(name);
-      const eigenschaft = feld.type === "checkbox" ? "checked" : "value";
-      if (feld[eigenschaft] === werte[name]) continue;
-      if (feld[eigenschaft] !== "") ersetzt.push(label);
-      aenderungen.push({ feld, eigenschaft, wert: werte[name] });
-    }
-    if (ersetzt.length && !confirm("Diese Felder ersetzen? " + ersetzt.join(", "))) return;
-    for (const { feld, eigenschaft, wert } of aenderungen) feld[eigenschaft] = wert;
-    if (aenderungen.length) setzeUngespeichert(true);
-    ausweichweg.hidden = true;
-    manuell.value = "";
-    zeigeFeldfehler(bereich.closest("fieldset"), fehler);
-  }
-  const ausweichweg = el("div", { hidden: true }, el("label", {}, "Recherche-Antwort manuell einfügen", manuell),
-    aktionsknopf("Übernehmen", () => uebernehmen(manuell.value)),
-    aktionsknopf("Abbrechen", () => { ausweichweg.hidden = true; manuell.value = ""; }));
-  manuell.addEventListener("input", (ereignis) => ereignis.stopPropagation());
-  manuell.addEventListener("change", (ereignis) => ereignis.stopPropagation());
-  bereich.append(aktionsknopf("Recherche-Antwort einfügen", async () => {
-    try { uebernehmen(await navigator.clipboard.readText()); }
-    catch { ausweichweg.hidden = false; manuell.focus(); }
-  }), ausweichweg);
-  return bereich;
-}
-
 /* Sofort-Aktionen binden Stelle und sichtbaren Verlauf an den Klick. */
 async function aendereStellenstand(stelle, aendern) {
   if (ungespeichert) {
@@ -133,20 +98,31 @@ function ansichtUebersicht() {
   const { stellen } = datenspeicher.lesen();
   const heute = heuteLokal();
   const termine = faelligeTermine(stellen, heute);
-  const inhalt = el("section", {}, el("h1", { text: "Übersicht" }), el("h2", { text: "Termine" }));
-  if (!termine.length) inhalt.append(el("p", { text: "Keine fälligen Termine" }));
-  for (const bald of [false, true]) {
-    const auswahl = termine.filter((t) => (t.tage > 0) === bald);
-    if (auswahl.length) inhalt.append(el("h3", { text: bald ? "Bald fällig" : "Fällig" }),
-      el("ul", { klasse: "liste" }, auswahl.map((t) => terminZeile(t, heute))));
+  const inhalt = el("section", {}, el("h1", { text: "Übersicht" }));
+  const termineNachId = new Map(termine.map((termin) => [termin.stelle.id, termin]));
+  const sortiert = [...stellen].reverse().sort((a, b) => {
+    const terminA = termineNachId.get(a.id);
+    const terminB = termineNachId.get(b.id);
+    if (terminA && terminB) return terminA.datum.localeCompare(terminB.datum);
+    return Number(!!terminB) - Number(!!terminA);
+  });
+  const liste = el("ul", { klasse: "liste stellenkarten" });
+  for (const stelle of sortiert) {
+    const termin = termineNachId.get(stelle.id);
+    const status = aktuellerStatus(stelle);
+    const datum = status === "gemerkt" ? stelle.bewerbungsfrist : stelle.nachfassenAm;
+    const karte = el("li", {}, el("a", { href: "#/stelle/" + encodeURIComponent(stelle.id) },
+      el("strong", { text: stellenTitel(stelle) }),
+      el("span", { text: [stelle.firma, statusName(status)].filter(Boolean).join(" · ") }),
+      el("span", { text: naechsterSchritt(stelle, heute) }),
+      datum && UEBERGAENGE.has(status) ? el("small", { text: (termin ? (termin.tage <= 0 ? "Fällig · " : "Bald · ") : "") +
+        (status === "gemerkt" ? "Frist " : "Nachfassen ") + anzeigeDatum(datum) }) : null));
+    liste.append(karte);
   }
-  inhalt.append(el("h2", { text: "Stellen nach Status" }));
-  if (!stellen.length) inhalt.append(el("p", {}, "Noch keine Stellen gespeichert. ", el("a", { href: "#/neu", text: "Neue Stelle" })));
-  for (const gruppe of statusGruppen(stellen)) {
-    inhalt.append(el("details", { open: !["abgelehnt", "zurueckgezogen", "nichtWeiterverfolgt"].includes(gruppe.wert) },
-      el("summary", { text: gruppe.anzeige + " (" + gruppe.stellen.length + ")" }),
-      el("ul", { klasse: "liste" }, gruppe.stellen.map((s) => el("li", {}, stellenVerweis(s))))));
-  }
+  if (stellen.length) inhalt.append(liste);
+  else inhalt.append(el("p", {}, "Noch keine Stellen gespeichert. ", el("a", { href: "#/neu", text: "Link merken" })));
+  if (termine.length) inhalt.append(el("details", {}, el("summary", { text: "Termine verwalten" }),
+    el("ul", { klasse: "liste" }, termine.map((t) => terminZeile(t, heute)))));
   return inhalt;
 }
 
