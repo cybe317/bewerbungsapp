@@ -131,7 +131,7 @@ function backupVergleich(titel, daten) {
   const zeit = daten.einstellungen.letzterExport;
   return el("section", { klasse: "kasten" }, el("h3", { text: titel }),
     el("p", { text: daten.stellen.length + " Stellen" + (gruppen.length ? " (" + gruppen.join(", ") + ")" : "") }),
-    el("p", { text: daten.textbausteine.length + " Textbausteine · Profil " + (profilIstLeer(daten.profil) ? "leer" : "ausgefüllt") }),
+    el("p", { text: daten.textbausteine.length + " Textbausteine · " + daten.infos.length + " Infos · Profil " + (profilIstLeer(daten.profil) ? "leer" : "ausgefüllt") }),
     el("p", { text: zeit ? "Exportdatum: " + new Date(zeit).toLocaleString("de-DE") : "Noch nie exportiert" }));
 }
 

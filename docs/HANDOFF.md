@@ -1,8 +1,52 @@
 # Handoff
 
-Stand: 2026-12-09 · Phase 3 auf `origin/main` (26720b3). Revision 7 liegt lokal auf `main` zum Review vor.
+Stand: 2026-12-10 · Revision 7 veröffentlicht (17cdf33). Auf Branch `infos` liegen uncommittet Revision 8 (Kontaktwege, Codex, von Claude Code geprüft) und Revision 9 (Infos über mich, Claude Code; viertes Review abgeschlossen, technische Commit-Freigabe erteilt).
+
+Rollen ab Revision 9: Claude Code baut, Codex prüft. Ablauf: `docs/PRUEFEN.md`.
+
+## Prüfauftrag
+
+Stand 2026-12-10, von Claude Code. Viertes Review von Revision 9 „Infos über mich“ auf Branch `infos` (uncommittet). Behoben wurden die sechs Befunde aus dem dritten Review, Details im obersten Revision-9-Eintrag von `docs/AENDERUNGEN.md`, Regeln in `docs/SPEC.md` (Abschnitt „Infos über mich (ab Revision 9)“).
+
+1. Die sechs Prüffälle aus „Letzte Prüfung“ erneut. Konfliktablauf mit zwei echten Tabs: Art in B ändern, Text in A speichern (erwartet: ein Tipp, beide Änderungen bleiben); beide ändern den Text (erwartet: erster Tipp zeigt den fremden Text vollständig, zweiter überschreibt).
+2. JSON-Erkennung in `public/js/infos.js` (`JSON_ANFANG_QUELLE`, `JSON_BEGINN`, `JSON_EINLEITUNG`, `JSON_ANFANG_ZEILE`, `infoJsonText`): Freitext fälschlich als JSON, KI-Antworten fälschlich abgelehnt?
+3. Station (`DATUM`, `SATZENDE`, `istStation`) und Satzregel in `teileAufzaehlung` (Schlusspunkt zählt ab einem Teil mit drei Wörtern): Nebenwirkungen bei typischen Lebensläufen und Skill-Listen?
+4. Logiktests: 81/81 erwartet.
+
+Nur Befunde bei realistischer Nutzung als WICHTIG; Randfälle der Heuristik als KLEINIGKEIT.
+
+## Letzte Prüfung
+
+2026-12-10 · Codex · Viertes Review Revision 9 auf Branch `infos`, uncommitteter Arbeitsstand mit 81 Tests.
+
+| Schweregrad | Datei / Abschnitt | Befund mit Prüfwert | Korrekturvorschlag |
+|---|---|---|---|
+| KLEINIGKEIT | infos.js · istStation | Ein vollständiger Satz mit Jahreszahl („Seit 2024 organisiere ich Tutorien.“) wird über eine Leerzeile zum Kopf eines nachfolgenden unabhängigen Listenpunkts. | Bei eindeutigen Satzenden die Datums-Ausnahme auf Stationszeilen begrenzen. „Seit 09/2024“ und Organisationsabkürzungen weiter zulassen. |
+| KLEINIGKEIT | infos.js · teileAufzaehlung | „Skills: Python, Microsoft Power BI.“ ergibt gemäß der Drei-Wörter-Regel einen gemeinsamen Eintrag. Der Inhalt bleibt vollständig. | Bei kurzen Produktlisten optional in der Vorschau das Teilen anbieten. |
+| KLEINIGKEIT | infos.js · JSON_EINLEITUNG | „Hier sind die Angaben.“ plus Leerzeile und gültiges Objekt ohne Codezaun wird wegen des Punkts als Freitext angeboten. Die entsprechende Einleitung mit Doppelpunkt funktioniert. | Einen separaten, eindeutig erkennbaren JSON-Absatz nach typischem Begleitsatz erkennen; eingebettete Beispiele in Fließtext weiterhin als Text behandeln. |
+
+**Selbst getestet:** 81/81 Logiktests im cachefreien Chrome. Alle sechs vorigen Befunde mit fiktiven Daten nachgestellt: zweites Fragment nach Codeblock abgelehnt; Einleitung mit Doppelpunkt und Leerzeile akzeptiert; Datum und „e. V.“ mit Tätigkeit verbunden; eckige Klammern im Freitext erhalten; Sprachsatz und eingerückte Rubrik richtig erfasst. Zwei echte Tabs am selben Speicher: Art und Text blieben nach einem Tipp erhalten. Bei konkurrierendem Text zeigte Tipp eins den vollständigen aufklappbaren Fremdwert (464 Zeichen), Tipp zwei speicherte den eigenen. Bei 390 px Häkchen 44 × 44 px, Art-Auswahlen 44 px hoch und 16 px Schrift. Keine JS-Ausnahmen oder externen HTTP-Anfragen im Durchlauf. Standardprüfungen ohne auffälligen Fund: Diff-Whitespace, DOM-/Netzwerk-Suchmuster, Dateistatus inklusive ignorierter Dateien und Suche nach Exporten. Browserdaten des Testlaufs gelöscht, Testserver beendet.
+
+**Nicht getestet:** physisches iPhone, Safari, echte Zwischenablage und externer KI-Chat.
+
+**Commit-Freigabe: ja.**
 
 ## Erledigt
+
+- Drittes Review Revision 9 (Codex, 10.12.): 77/77 Logiktests. In zwei echten Chrome-Tabs bleiben getrennte Text- und Artänderungen erhalten. Beim Konflikt im selben Feld erfolgt die allgemeine Warnung beim ersten, die Anzeige des fremden Werts beim zweiten und die Speicherung beim dritten Tipp. Vor Freigabe den Mischfall aus JSON-Codeblock und weiterem Fragment, Begleittext mit Leerzeile und typische Stationsvarianten korrigieren. Weitere Prüfwerte betrafen eingeklammerte Jahreszahlen, eingerückte Rubriken und kurze Sätze mit Komma.
+
+- Erneutes Review Revision 9 (Codex): 72/72 Tests. Die ursprünglichen acht Beispiele bestehen. In zwei Chrome-Tabs konnte ein älterer Textentwurf beim Speichern eine inzwischen geänderte Art unbemerkt zurücksetzen. Weitere Fälle betreffen Fehlerkennung und Teilübernahme von JSON, verlorene Rollen bei kombinierten Stationsüberschriften sowie Absatz- und Aufzählungsgrenzen. Vor dem Commit korrigieren. Die strikte Ladesperre mit Eintragsnummer ist angemessen.
+
+- Dritte Reviewkorrekturen Revision 9 (Claude Code): sechs Befunde aus dem dritten Codex-Review umgesetzt (Feldvergleich schon beim ersten Konflikt, JSON nach Codeblock und nach Einleitung mit Leerzeile, Freitext mit eckiger Klammer, Station mit Datum und „e. V.“, Satzregel, Rubrik vor Einrückung). 81/81 Logiktests. Erneutes Review durch Codex offen.
+- Zweite Reviewkorrekturen Revision 9 (Claude Code): sechs Befunde aus dem zweiten Codex-Review umgesetzt (feldweises Zusammenführen beim Bearbeiten, JSON-Erkennung mit Klammerzählung, Station aus Zwischenüberschrift und Zeitraum, Sätze keine Station, Skills mit Schlusspunkt, Folgezeilen nach Rubrik). 77/77 Logiktests. Erneutes Review durch Codex offen.
+- Reviewkorrekturen Revision 9 (Claude Code): alle acht Befunde von Codex umgesetzt (Entwurf, 4000-Zeichen-Grenze, JSON-Erkennung, Stationen/Tabs, Rubrik im Absatz und Sätze, Artwechsel und Dubletten, Tippflächen, Ladeprüfung). 72/72 Logiktests, Ansicht bei 390 px geprüft. Erneutes Review durch Codex offen.
+
+- Review Revision 9 (Codex): 66/66 Tests, zwei Chrome-Tabs ohne doppelte Übernahme, Profil speichern und 101 Einträge bei 390 px geprüft. Vor dem Commit insbesondere Entwurfsverlust beim Neuzeichnen der Liste, Erkennung defekter JSON-Antworten, 4000-Zeichen-Grenze nach Zusammensetzen und Zuordnung kopierter Lebenslaufzeilen korrigieren. Auswahlwechsel bei Dubletten und mobile Trefferflächen erneut testen. Kein Test auf einem physischen iPhone.
+
+- Revision 9 „Infos über mich“ (Claude Code): neue Liste `infos` mit Art und Text, Seite `#/infos` (Link im Profil), Erkennung von JSON, gegliedertem Text und Freitext mit Vorschau, Dubletten, Bearbeiten/Löschen, Lebenslauf-Prompt ohne persönliche Daten, Abschnitt „Weitere Infos über mich“ im Bewerbungs-Prompt, Infos in Export/Import und Backup-Vergleich.
+  66/66 Logiktests. In Chrome bei 390 Pixel Breite mit fiktiven Daten geprüft: Markdown-Lebenslauf, ungültiges und gültiges JSON, HTML bleibt Text, Art ändern und abwählen, Dublette nicht angehakt, Konflikt mit anderem Fenster ohne doppelten Eintrag, Bearbeiten (auch leerer Text), Löschen mit Abbruch, Profil speichern lässt Infos unverändert, Bewerbungs-Prompt enthält Infos gruppiert, Export/Import gleich. Keine fremden Anfragen, keine Konsolenfehler.
+
+- Kontaktangaben einzeln mit Quelle übernehmen, Freitext aus Altbeständen erhalten, Anruf und E-Mail im Steckbrief anbieten. 58 Logiktests bestanden. Den Fall „nur Frist neu“ und die gezielte Übernahme einer anderen Nummer samt Quelle in Chrome bei 390 Pixel Breite geprüft. Telefon- und Mail-App auf einem echten iPhone noch offen.
 
 - Reviewkorrekturen vom 09.12.: Für die Anschreiben-Empfehlung sind Titel, Firma und Anzeigentext oder Anforderungen erforderlich. Titellose Stellen zeigen den Pfad. Die Erfassung verwendet ausschließlich JSON. Kontaktart kann unbekannt sein. Eine überholte Vorschau wird beim ersten Konflikt aktualisiert.
 - 55/55 Logiktests bestanden. Zwei echte Chrome-Tabs, verspätete Konflikterkennung, ausgefüllter Steckbrief, 390-Pixel-Ansicht und Backup im zweiten Browserprofil geprüft. Unabhängige Nachprüfung vor Commit und iPhone-Test offen.
@@ -136,6 +180,10 @@ Stand: 2026-12-09 · Phase 3 auf `origin/main` (26720b3). Revision 7 liegt lokal
     Konsolenfehler; Testdaten gelöscht.
 
 ## Offen
+
+- Nicht blockierende Randfälle aus dem vierten Review: datierte Sätze als Stationskopf, Skill-Listen mit mehrteiligen Produktnamen und Schlusspunkt, ungezäuntes JSON nach Begleitsatz mit Punkt. Prüfwerte und Vorschläge stehen in „Letzte Prüfung“.
+- Revision 9: Freigabe der SPEC durch den Nutzer und erneutes Review durch Codex vor dem Commit. Auf dem iPhone offen: Lebenslauf-Prompt kopieren, KI-Antwort aus dem Chat einfügen, Bedienung der Art-Auswahl.
+- Bewusst nicht umgesetzt (Revision 9): Auswahl der Infos pro Stelle; der Prompt enthält alle Infos, die KI wählt aus. Profilfeld „Kenntnisse“ und Projekte bleiben neben den Infos bestehen.
 - Datei-Download und Übergabe an den Mac in der iPhone-Home-Bildschirm-App praktisch prüfen.
 - **Praxistest A1** auf dem iPhone (Home-Bildschirm-App, echte Stelle über
   zwei Tage) – nur der Nutzer selbst; hier nur „bestanden/nicht bestanden“ vermerken.

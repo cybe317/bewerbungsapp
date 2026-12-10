@@ -492,7 +492,11 @@ function ansichtProfil() {
     erneuereGespeichertesFormular(formular);
   });
 
-  return el("section", {}, el("h1", { text: "Profil" }), formular);
+  const infoAnzahl = datenspeicher.lesen().infos.length;
+  return el("section", {}, el("h1", { text: "Profil" }),
+    el("p", { klasse: "kasten" }, el("a", { href: "#/infos", text: "Infos über mich (" + infoAnzahl + ") →" }),
+      " Lebenslauf, Skills und Erfahrung für den Bewerbungs-Prompt sammeln."),
+    formular);
 }
 
 /* ---- Ansicht: Textbausteine (SPEC 2.5) ---- */

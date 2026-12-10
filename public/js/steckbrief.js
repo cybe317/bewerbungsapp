@@ -37,7 +37,7 @@ function ansichtSteckbrief(id) {
   }
 
   async function promptKopieren(erfassung) {
-    const prompt = erfassung ? erzeugeErfassungsPrompt(stelle) : erzeugeBewerbungsPrompt(datenspeicher.lesen().profil, stelle);
+    const prompt = erfassung ? erzeugeErfassungsPrompt(stelle) : erzeugeBewerbungsPrompt(datenspeicher.lesen().profil, stelle, datenspeicher.lesen().infos);
     const kopiert = await kopiereText(prompt.text);
     if (!karte.isConnected) return;
     if (await speichern({ fortschritt: erfassung ? "erfassung" : "anschreiben" }, kopiert ? "Prompt kopiert" : "")) {
@@ -57,9 +57,47 @@ function ansichtSteckbrief(id) {
     const liste = el("dl", { klasse: "profilwerte" });
     const geaendert = {};
     let ersetzt = false;
+    const freitext = stelle.kontakt || "";
+    const alteWege = freitextKontaktwege(freitext);
+    const kontaktFelder = new Set();
+    let kontaktErhalten = false;
+    for (const [name, label] of KONTAKTANGABEN) {
+      const quelle = name + "QuelleUrl";
+      kontaktFelder.add(name);
+      kontaktFelder.add(quelle);
+      const neu = werte[name];
+      if (!neu) continue;
+      const { gleich, quelleAnders, bisher, auswahl, konflikt, ausFreitext } =
+        vergleicheKontaktangabe(stelle, name, neu, werte[quelle], alteWege);
+      const istTelefon = name === "kontaktTelefon" || name === "kontaktZentrale";
+      const quelleNeu = werte[quelle];
+      if (gleich && !quelleAnders) { kontaktErhalten = true; continue; }
+
+      if (ausFreitext && !quelleAnders) {
+        kontaktErhalten = true;
+        Object.assign(geaendert, auswahl);
+        continue;
+      }
+      const zeile = el("dd", {});
+      liste.append(el("dt", { text: label }), zeile);
+      if (bisher && !gleich) zeile.append(el("p", { text: "Bisher: " + bisher }));
+      zeile.append(el("p", { text: neu }));
+      if (quelleAnders && stelle[quelle]) zeile.append(externerLink(stelle[quelle], "Bisherige Quelle"), " ");
+      if (quelleNeu) zeile.append(externerLink(quelleNeu, "Quelle prüfen"));
+      if (konflikt) {
+        const wahl = el("input", { type: "checkbox" });
+        wahl.addEventListener("change", () => {
+          if (wahl.checked) Object.assign(geaendert, auswahl);
+          else Object.keys(auswahl).forEach((key) => delete geaendert[key]);
+        });
+        zeile.append(el("label", {}, wahl, istTelefon && !gleich ? " Neue Nummer übernehmen" : " Änderung übernehmen"));
+      } else Object.assign(geaendert, auswahl);
+    }
     for (const [name, wert] of Object.entries(werte)) {
-      if (stelle[name] === wert) continue;
+      if (kontaktFelder.has(name)) continue;
       const feld = STELLEN_FELDER.find((f) => f.name === name);
+      if (gleicherVorschlagswert(feld, stelle[name], wert)) continue;
+      if (name === "kontakt" && freitext) { kontaktErhalten = true; continue; }
       geaendert[name] = wert;
       const bisher = steckbriefWert(feld, stelle[name]);
       liste.append(el("dt", { text: feld.label }), el("dd", {},
@@ -68,7 +106,8 @@ function ansichtSteckbrief(id) {
       if (bisher) ersetzt = true;
     }
     panel.replaceChildren(el("h3", { text: "Wird übernommen" }), liste);
-    if (!Object.keys(geaendert).length) panel.append(el("p", { text: "Alle Angaben stimmen bereits überein." }));
+    if (kontaktErhalten) panel.append(el("p", { text: "Vorhandene Kontaktangaben bleiben erhalten." }));
+    if (!liste.childElementCount && !kontaktErhalten) panel.append(el("p", { text: "Alle Angaben stimmen bereits überein." }));
     panel.append(aktionsknopf(ersetzt ? "Änderungen bestätigen" : "Übernehmen", () =>
       speichern({ ...geaendert, fortschritt: "" }, "Übernommen"), "haupt"),
       aktionsknopf("Abbrechen", () => panel.replaceChildren()));
@@ -136,6 +175,17 @@ function ansichtSteckbrief(id) {
     const anzeige = steckbriefWert(feld, wert);
     let inhalt = anzeige;
     if (feld.typ === "url") inhalt = externerLink(wert, anzeige);
+    const ziel = kontaktAktion(feld.name, wert);
+    if (ziel) inhalt = el("a", { href: ziel, text: (feld.name === "kontaktEmail" ? "E-Mail schreiben" : "Anrufen") + " · " + wert });
+    if (feld.name === "kontakt") {
+      const strukturiert = KONTAKTANGABEN.map(([name]) => kontaktAktion(name, stelle[name]));
+      const wege = freitextKontaktwege(wert).filter((weg) => !strukturiert.includes(weg.href));
+      angaben.append(el("dt", { text: feld.label }), el("dd", {}, el("p", { text: wert }),
+        wege.map((weg) => el("p", {}, el("a", { href: weg.href,
+          text: (weg.name === "kontaktEmail" ? "E-Mail schreiben" : "Anrufen") + " · " + weg.text })))));
+      continue;
+    }
+    if (feld.name.startsWith("kontakt") && feld.typ === "url") inhalt = externerLink(wert, "Quelle öffnen");
     if (feld.typ === "langtext") {
       angaben.append(el("dt", {}, el("details", {}, el("summary", { text: feld.label }), el("p", { text: anzeige }))));
     } else angaben.append(el("dt", { text: feld.label }), el("dd", {}, inhalt));
@@ -143,7 +193,7 @@ function ansichtSteckbrief(id) {
   const extras = el("details", {}, el("summary", { text: "Weitere Aktionen" }),
     aktionsknopf("Erfassungs-Prompt kopieren", () => promptKopieren(true)),
     aktionsknopf("KI-Antwort einfügen", () => einfuegen(false)),
-    aktionsknopf("Bewerbungs-Prompt anzeigen", () => oeffneVorschau("Bewerbungs-Prompt", erzeugeBewerbungsPrompt(datenspeicher.lesen().profil, stelle))));
+    aktionsknopf("Bewerbungs-Prompt anzeigen", () => oeffneVorschau("Bewerbungs-Prompt", erzeugeBewerbungsPrompt(datenspeicher.lesen().profil, stelle, datenspeicher.lesen().infos))));
   return el("section", {}, el("a", { href: "#/stellen", text: "← Übersicht" }),
     el("h1", { text: stellenTitel(stelle) }), el("p", { klasse: "unterzeile" }, [stelle.firma, statusName(aktuellerStatus(stelle))].filter(Boolean).join(" · ")),
     karte, el("div", { klasse: "knopfreihe" }, externerLink(stelle.url, "Anzeige öffnen"),

@@ -1,3 +1,83 @@
+## 2026-12-10 – Viertes Review „Infos über mich“
+
+- **Wer:** Codex (Review)
+- **Was:** Technische Commit-Freigabe und drei nicht blockierende Randfälle in der Übergabe dokumentiert.
+- **Warum:** Die sechs vorigen Befunde sind mit den ursprünglichen Prüfwerten behoben.
+- **Dateien:** docs/HANDOFF.md, docs/AENDERUNGEN.md
+- **Geprüft:** 81/81 Tests, Zwei-Tab-Konflikte, vollständiger fremder Text bei der ersten Warnung, Parserfälle, mobile Ansicht und Standardprüfungen.
+
+## 2026-12-10 – Ablauf Bauen/Prüfen ohne Kopieren
+
+- **Wer:** Claude Code
+- **Was:** Neue Datei `docs/PRUEFEN.md`: Stichworte des Nutzers („prüf“, „korrigier“, „bau“, „tausch“), Prüfliste, Einstufung WICHTIG/KLEINIGKEIT, Abbruchregel (Freigabe „ja“, wenn nur Kleinigkeiten offen sind), Pflichten von Bauer und Prüfer – gilt in beiden Rollenrichtungen. `docs/HANDOFF.md` hat dafür die festen Abschnitte „Prüfauftrag“ (schreibt der Bauer) und „Letzte Prüfung“ (schreibt der Prüfer). Verweis in `AGENTS.md` unter Rollen.
+- **Warum:** Wunsch des Nutzers, Prüfaufträge nicht mehr zwischen den Agents hin- und herkopieren zu müssen.
+- **Dateien:** docs/PRUEFEN.md, docs/HANDOFF.md, AGENTS.md
+- **Geprüft:** Nur Dokumentation; Abschnitte und Verweise gelesen.
+
+## 2026-12-10 – Dritte Reviewkorrekturen „Infos über mich“
+
+- **Wer:** Claude Code
+- **Was:** Speicherkonflikt beim Bearbeiten löst sofort den Feldvergleich aus: ohne Konflikt im selben Feld ein Tipp, sonst Hinweis mit vollständigem fremdem Text (aufklappbar) und Überschreiben beim zweiten Tipp. JSON: weiterer Block nach einem Codeblock wird abgelehnt; Einleitung mit Leerzeile vor dem JSON wird erkannt; `[2024] …` und `[intern] …` bleiben Freitext (gemeinsames Muster `JSON_ANFANG_QUELLE`). Station: Zeilen mit Datum („Seit 09/2024“) und Abkürzungen am Ende („e. V.“) zählen. Satz mit Schlusspunkt und einem Teil ab drei Wörtern bleibt ganz. Eingerückte Rubrikzeile geht vor Fortsetzung.
+- **Warum:** Drittes Review von Codex zu Revision 9 (drei wichtige, drei kleine Befunde).
+- **Dateien:** public/js/infos.js, public/js/infos-ansicht.js, public/css/stil.css, tests/tests.js, docs/SPEC.md, docs/HANDOFF.md
+- **Geprüft:** 81/81 Logiktests (4 neue). Ansicht mit simuliertem zweitem Fenster: Art-Änderung dort → ein Tipp speichert beide Änderungen; Textkonflikt → erster Tipp zeigt fremden Text vollständig, zweiter überschreibt. Keine Konsolenfehler der App.
+
+## 2026-12-10 – Drittes Review „Infos über mich“
+
+- **Wer:** Codex (Review)
+- **Was:** Ergebnisse und offene Korrekturen in der Übergabe festgehalten.
+- **Warum:** Getrennte Bearbeitungen bleiben erhalten. Die Erkennung kann weiterhin Teile einer KI-Antwort übergehen oder Tätigkeiten von ihrer Station trennen.
+- **Dateien:** docs/HANDOFF.md, docs/AENDERUNGEN.md
+- **Geprüft:** 77/77 Logiktests auf dem lokalen Testserver, zwei echte Chrome-Tabs und zusätzliche fiktive Eingaben.
+
+## 2026-12-09 – Zweite Reviewkorrekturen „Infos über mich“
+
+- **Wer:** Claude Code
+- **Was:** Bearbeiten schreibt nur die geänderten Felder (`fuehreInfoBearbeitungZusammen`); ändert ein anderes Fenster dasselbe Feld, nennt die App dessen Wert und speichert erst beim erneuten Tipp. JSON-Erkennung neu: nur am Eingabebeginn, im Codeblock oder nach einer klaren Einleitungszeile; erster vollständiger Block per Klammerzählung, ein weiterer Block danach lehnt die Eingabe ab; `{infos: …}` und einfache Anführungszeichen gelten als ungültiges JSON; Beispiel im Satz bleibt Freitext. Station verbindet Zwischenüberschrift und Zeitraum; Sätze sind keine Station, über eine Leerzeile nur mit Zeitangabe. „Python, SQL, Excel.“ wird geteilt; eingerückte Folgezeile nach Rubrikzeile hängt am letzten Eintrag.
+- **Warum:** Zweites Review von Codex zu Revision 9 (vier wichtige, zwei kleine Befunde).
+- **Dateien:** public/js/infos.js, public/js/infos-ansicht.js, tests/tests.js, docs/SPEC.md, docs/HANDOFF.md
+- **Geprüft:** 77/77 Logiktests (5 neue). Ansicht mit simuliertem zweitem Fenster: Art-Änderung von dort bleibt beim Speichern des Textes erhalten; gleiches Feld zeigt Konflikt mit fremdem Wert, erneutes Speichern überschreibt. Keine Konsolenfehler der App.
+
+## 2026-12-09 – Erneutes Review der Revision 9
+
+- **Wer:** Codex (Review)
+- **Was:** Nachprüfung und offene Befunde in der Übergabe dokumentiert.
+- **Warum:** Die ursprünglichen Beispiele bestehen. Weitere fiktive Lebenslauftexte und ein Zwei-Tab-Test zeigen noch Fehler.
+- **Dateien:** docs/HANDOFF.md, docs/AENDERUNGEN.md
+- **Geprüft:** 72/72 Tests im Browser, mobile Trefferflächen, Dublettenanzeige, lokale und tabübergreifende Entwurfsfälle, Grenzwerte und Erkennung.
+
+## 2026-12-09 – Reviewkorrekturen „Infos über mich“
+
+- **Wer:** Claude Code
+- **Was:** Offener Bearbeitungsentwurf übersteht Löschen, Speichern und Übernehmen anderer Einträge. 4000-Zeichen-Grenze gilt für den fertigen Eintrag einschließlich Titel, Zeitraum und Ort. JSON wird auch nach einer Einleitung erkannt und streng geprüft (abgeschnittene Antwort, Komma nach dem Block). Kurze Zeilen vor einer Aufzählung gelten als Station und werden jedem Punkt vorangestellt; Rubriken auch vor Tab und mitten im Absatz; Sätze mit Komma bleiben ganz; angezeigte Rubriknamen der App werden erkannt. Dublettenvergleich ignoriert Leerzeichen vor Satzzeichen. Artwechsel in der Vorschau setzt Markierung, Häkchen und Zähler gemeinsam. Häkchen mit 44 × 44 px Tippfläche, Art-Auswahl auch beim Bearbeiten 44 px hoch und 16 px Schrift. Laden prüft Infos wie der Import.
+- **Warum:** Review von Codex zu Revision 9 (fünf wichtige, drei kleine Befunde).
+- **Dateien:** public/js/infos.js, public/js/infos-ansicht.js, public/js/daten.js, public/js/backup.js, public/css/stil.css, tests/tests.js, docs/SPEC.md, docs/HANDOFF.md
+- **Geprüft:** 72/72 Logiktests (6 neue zu den Befunden). Chrome bei 390 px mit fiktiven Daten: Entwurf nach Löschen und Übernehmen erhalten, zweite Bearbeitung abgewiesen, Löschen des bearbeiteten Eintrags in anderem Fenster gemeldet, Artwechsel mit Dublette, Tippflächen gemessen (Häkchen 44 × 44, Auswahl 44 hoch), ungültige gespeicherte Info sperrt mit Eintragsnummer. Keine Konsolenfehler der App.
+
+## 2026-12-09 – Review „Infos über mich“
+
+- **Wer:** Codex (Review)
+- **Was:** Reviewstand und offene Korrekturen in der Übergabe festgehalten.
+- **Warum:** Ein speicherbarer Eintrag konnte den eigenen Backup-Import blockieren. Beim Löschen einer anderen Info ging der offene Bearbeitungsentwurf verloren.
+- **Dateien:** docs/HANDOFF.md, docs/AENDERUNGEN.md
+- **Geprüft:** 66 Logiktests, zusätzliche fiktive Parser- und Backupfälle, zwei Chrome-Tabs, Profil und Mobilansicht.
+
+## 2026-12-09 – Infos über mich (Revision 9)
+
+- **Wer:** Claude Code
+- **Was:** Neue Liste `infos` (Art und Text) mit eigener Seite. Die Eingabe erkennt JSON, gegliederten Text (Überschriften, Aufzählungen, „Rubrik: Wert“) und Freitext, zeigt eine Vorschau mit änderbarer Art und Dubletten und speichert erst nach Bestätigung. Lebenslauf-Prompt ohne persönliche Daten. Der Bewerbungs-Prompt enthält die Infos nach Art gruppiert mit der Anweisung, Passendes auszuwählen. Export, Import und Backup-Vergleich enthalten die Infos. Die Suche nach dem JSON-Block ist jetzt eine gemeinsame Funktion für Stellen und Infos. Rollen in `AGENTS.md` getauscht.
+- **Warum:** Auftrag des Nutzers: Lebenslauf und Skills einmal erfassen, auch unformatiert, und mit den Stelleninfos zum Bewerbungs-Prompt zusammensetzen.
+- **Dateien:** public/js/infos.js (neu), public/js/infos-ansicht.js (neu), public/js/bewerbung.js, public/js/daten.js, public/js/backup.js, public/js/prompts.js, public/js/steckbrief.js, public/js/phase3-ansichten.js, public/js/ansichten.js, public/js/app.js, public/index.html, public/css/stil.css, tests/tests.html, tests/tests.js, docs/SPEC.md, docs/HANDOFF.md, AGENTS.md
+- **Geprüft:** 66/66 Logiktests. Chrome bei 390 Pixel Breite mit fiktiven Daten: alle drei Eingabeformate, ungültiges JSON, HTML als Text, Dubletten, Konflikt mit anderem Fenster, Bearbeiten, Löschen, Profil speichern, Bewerbungs-Prompt, Export/Import.
+
+## 2026-12-09 – Kontaktwege mit Quellen und gezielter Übernahme
+
+- **Wer:** Codex
+- **Was:** Kontaktfelder und Quellen ergänzt, bestehenden Freitext geschützt. Kontaktaktionen im Steckbrief ergänzt. Die Vorschau lässt widersprechende Angaben einzeln auswählen und blendet gleichwertige Links aus.
+- **Warum:** Eine knappe KI-Antwort soll gespeicherte Telefonnummern und Anschriften erhalten.
+- **Dateien:** public/js/daten.js, public/js/bewerbung.js, public/js/steckbrief.js, public/js/prompts.js, tests/tests.js, AGENTS.md, docs/SPEC.md, docs/HANDOFF.md
+- **Geprüft:** 58 Logiktests. Mobilansicht in Chrome mit fiktivem Altbestand, teilweiser Antwort, neuer Frist und abweichender Nummer mit Quelle.
+
 ## 2026-12-09 – Reviewkorrekturen an Schrittfolge, KI-Vorschau und Import
 
 - **Wer:** Codex

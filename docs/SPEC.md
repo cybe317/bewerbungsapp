@@ -1,6 +1,132 @@
 # Bewerbungs-App – Spezifikation
 
-Stand: 2026-12-09 · Revision 7 – Merken und geführte Bewerbung
+Stand: 2026-12-09 · Revision 9 – Infos über mich (Entwurf, Freigabe durch den Nutzer ausstehend)
+
+## Infos über mich (ab Revision 9)
+
+Ziel: Lebenslauf, Skills und andere Angaben über den Nutzer einmal sammeln,
+damit der Bewerbungs-Prompt sie zusammen mit den Stelleninfos enthält.
+
+**Datenmodell.** Neue Liste `infos` auf oberster Ebene neben `profil`,
+`stellen` und `textbausteine`. Ein Eintrag ist `{ id, art, text }`. `art`
+ist einer der Werte `kenntnis` (Kenntnisse & Werkzeuge), `erfahrung`
+(Erfahrung), `projekt` (Projekte), `ausbildung` (Ausbildung & Studium),
+`sprache` (Sprachen), `zertifikat` (Zertifikate & Kurse), `staerke`
+(Stärken & Soft Skills) oder `sonstiges` (Sonstiges). `text` ist ein
+nichtleerer Text, auch mehrzeilig, höchstens 4000 Zeichen – gemessen am
+fertigen Eintrag einschließlich vorangestellter Überschrift, Station oder
+Titel/Zeitraum/Ort. Beim Laden gelten dieselben Regeln wie beim Import
+(Art, Text, eindeutige ID); ein Verstoß sperrt den Speicher wie andere
+beschädigte Daten (2.9) und nennt die Eintragsnummer. Alte Daten und
+Backups ohne `infos` bleiben lesbar und erhalten eine leere Liste. Das
+Speichern des Profilformulars verändert `infos` nicht.
+
+**Eingabe.** Die Seite „Infos über mich“ (`#/infos`, verlinkt im Profil)
+hat ein Eingabefeld und den Knopf „Aus Zwischenablage einfügen“ (liest nur
+auf Tipp). Die App erkennt in dieser Reihenfolge:
+
+1. **JSON** – ein Codeblock, eine Eingabe, die wie JSON beginnt (`{`, oder
+   `[` gefolgt von `{`, `"`, `]`, Zeilenende oder einer Zahlenliste – nicht
+   `[2024] Tutor …` oder `[intern] …`), oder eine klare Einleitung (erste
+   Zeile, höchstens 80 Zeichen, endet mit Doppelpunkt), auf die – auch nach
+   Leerzeilen – ein solcher Anfang folgt. Ein
+   Beispiel mitten in einem Satz bleibt Freitext. Geprüft wird der erste
+   vollständige Block (Klammern außerhalb von Zeichenketten) streng; auch
+   typische Syntaxfehler (`{infos: …}`, einfache Anführungszeichen) gelten
+   als ungültiges JSON. Restzeichen auf derselben Zeile, eine abgeschnittene
+   Antwort oder ein weiterer Block danach (auch nach einem Codeblock)
+   führen zur Ablehnung der ganzen
+   Eingabe; Begleittext in eigenen Zeilen ist erlaubt. Formate:
+   `{"infos": [{"art": "…", "text": "…"}]}`, eine Liste solcher Einträge
+   oder ein Objekt mit Rubriken als Schlüssel und Text oder Textlisten als
+   Werte. Unbekannte Arten werden zu `sonstiges`. Ungültiges JSON oder ein
+   Eintrag ohne Text verwirft die ganze Eingabe mit Meldung. Es gibt keinen
+   stillen Rückfall auf Freitext.
+2. **Gegliederter Text** – Überschriften (Markdown `#`, `**Fett**`, eine
+   kurze Zeile mit Doppelpunkt am Ende oder ein bekannter Rubrikname wie
+   „Kenntnisse“, „Skills“, „Berufserfahrung“, „Sprachen“) setzen die Art
+   der folgenden Zeilen. Aufzählungspunkte (`-`, `*`, `•`, `1.`) werden je
+   ein Eintrag, eingerückte Folgezeilen hängen am vorigen Eintrag. Bis zu
+   drei kurze Zeilen (je höchstens 120 Zeichen, keine Sätze; Zeilen mit
+   Datum wie „Seit 09/2024“ und Abkürzungen wie „e. V.“ zählen) direkt vor
+   einer Aufzählung sind eine Station (z. B. Zeitraum, Rolle, Firma) und
+   werden jedem Punkt vorangestellt; über eine Leerzeile hinweg nur, wenn
+   sie eine Zeitangabe enthalten. Steht darüber eine unbekannte
+   Zwischenzeile (Rolle, Firma), wird sie mit der Station verbunden; eine
+   zweite Station darunter ersetzt beide. Zeilen
+   „Rubrik: Wert“ oder „Rubrik<Tab>Wert“ mit bekannter Rubrik werden ein
+   Eintrag dieser Art, auch mitten in einem Absatz. Bekannte Rubriken sind
+   auch die in der App angezeigten Namen (z. B. „Kenntnisse & Werkzeuge“).
+   Kenntnisse und Sprachen werden an Kommas und Semikolons außerhalb von
+   Klammern in einzelne Einträge geteilt, sofern jeder Teil ohne
+   Klammerinhalt höchstens vier Wörter hat. Sätze bleiben zusammen: kein
+   Teilen bei Satzzeichen am Ende oder wenn ein Teil mit einem
+   Satzanschluss wie „auch“, „und“, „insbesondere“ beginnt; ein Schlusspunkt
+   allein ist kein Satz („Python, SQL, Excel.“ wird geteilt), außer ein
+   Teil hat mindestens drei Wörter. Eingerückte Folgezeilen nach einer
+   Rubrikzeile hängen an deren letztem Eintrag, es sei denn, sie sind
+   selbst eine Rubrikzeile.
+   Eine unbekannte Zwischenzeile (`**Werkstudent bei X**`, „Tutor:“)
+   behält die Art der Rubrik darüber und wird den folgenden Einträgen
+   vorangestellt. Unbekannte Überschriften ergeben
+   `sonstiges`, der Überschriftstext wird dem Eintrag vorangestellt.
+3. **Freitext** – alles Übrige. Jeder durch eine Leerzeile getrennte
+   Absatz wird ein Eintrag der aktuellen Art, ohne Überschrift `sonstiges`.
+
+**Vorschau.** Vor dem Speichern zeigt die App alle erkannten Einträge mit
+erkanntem Format, Art (änderbar) und Text, je mit Häkchen. Einträge, die
+es mit gleicher Art und gleichem Text (Groß-/Kleinschreibung, Leerraum und
+Satzzeichen am Ende ignoriert) schon gibt, sind als „schon vorhanden“
+markiert und nicht angehakt; ändert sich die Art, werden Markierung,
+Häkchen und Zähler neu gesetzt. Häkchen haben eine Tippfläche von
+mindestens 44 × 44 px. Erst „Übernehmen“ speichert, unter der
+Schreibsperre wird erneut auf Dubletten geprüft. Gespeicherte Texte werden
+nur über `textContent`/`value` angezeigt.
+
+**Verwaltung.** Die Seite listet die Einträge nach Art gruppiert. Jeder
+Eintrag lässt sich bearbeiten (Art und Text) und nach Rückfrage löschen.
+Es ist höchstens eine Bearbeitung offen; ihr Entwurf bleibt erhalten, wenn
+andere Einträge gespeichert, gelöscht oder übernommen werden. Ist der
+bearbeitete Eintrag inzwischen gelöscht, meldet die App das. Beim
+Speichern werden nur die tatsächlich geänderten Felder (Art, Text)
+geschrieben. Meldet der Speicher einen Konflikt mit einem anderen
+Fenster, vergleicht die App sofort feldweise: ohne Konflikt im selben
+Feld speichert sie gleich; sonst zeigt sie den dortigen Wert vollständig
+(langer Text aufklappbar) und speichert nichts – erst ein erneutes
+Speichern überschreibt.
+
+**Lebenslauf-Prompt.** „Lebenslauf-Prompt kopieren“ kopiert einen Prompt
+ohne persönliche Daten. Er bittet die KI, einen angehängten Lebenslauf oder
+ein ähnliches Dokument in einzelne Einträge im JSON-Format oben zu
+zerlegen, nichts zu erfinden und Anschrift, Geburtsdatum, Telefonnummer,
+E-Mail und Foto wegzulassen.
+
+**Bewerbungs-Prompt.** Gibt es Infos, enthält der Bewerbungs-Prompt nach
+den Projekten den Abschnitt „## Weitere Infos über mich“, nach Art
+gruppiert in der Reihenfolge oben. Dazu kommt die Anweisung, daraus die für
+die Stelle passenden Angaben auszuwählen. Der Anforderungsabgleich nutzt
+auch diese Infos. Die Warnung „Profil ist leer“ entfällt, wenn Infos
+vorhanden sind. Bei mehr als 12000 Zeichen Infos warnt die Vorschau, dass
+der Prompt lang ist. Der Erfassungs-Prompt für Stellen enthält weiterhin
+keine persönlichen Daten.
+
+**Backup.** Export und Import enthalten `infos`. Der Import prüft Art, Text
+und doppelte IDs. Der Vergleich vor dem Ersetzen nennt die Anzahl der Infos.
+
+**Abnahme.** JSON aus dem Lebenslauf-Prompt, Markdown mit Überschriften und
+Aufzählung, „Rubrik: Wert“-Zeilen und reinen Freitext einfügen. Ungültiges
+JSON wird abgelehnt. Dubletten sind nicht angehakt. Art ändern, abwählen,
+übernehmen, bearbeiten und löschen. Infos erscheinen gruppiert im
+Bewerbungs-Prompt. Profil speichern lässt Infos unverändert. Export/Import
+und alte Backups ohne `infos` funktionieren.
+
+## Kontaktangaben (ab Revision 8)
+
+Person oder Team, E-Mail, Recruiting-Telefon, Zentrale und Anschrift haben je ein optionales Textfeld (`kontaktName`, `kontaktEmail`, `kontaktTelefon`, `kontaktZentrale`, `kontaktAnschrift`) und ein zugehöriges URL-Feld mit dem Suffix `QuelleUrl`. Fehlende Felder in alten Daten erhalten den Standardwert `""`. Der Erfassungs-Prompt fragt jede Angabe mit ihrer offiziellen Quelle ab. Telefonangaben sind Zeichenketten.
+
+Der vorhandene Freitext `kontakt` bleibt lesbar, manuell editierbar und im Backup enthalten. Antworten aus alten Erfassungs-Prompts mit `kontakt` oder `kontaktQuelleUrl` bleiben lesbar. Ein KI-Vorschlag ersetzt bestehenden Freitext nie. Erkennbare Telefonnummern und E-Mail-Adressen im Freitext bieten ebenfalls eine Kontaktaktion.
+
+In der Vorschau sind abweichende strukturierte Kontaktwerte einzeln abwählbar und standardmäßig abgewählt. Die zugehörige Quelle wird mit der gewählten Angabe übernommen. Bei einer Ersetzung ohne neue Quelle entfällt die bisherige Quelle dieser Angabe. Fehlende Angaben löschen nichts. Der Vergleich von Weblinks berücksichtigt Parameterwerte, Schema, Pfad und Fragment. Reine Umsortierung der Parameternamen und gleichwertige Kodierung von Leerzeichen lösen keine Änderung aus.
 
 ## Vereinfachter Ablauf (maßgeblich ab Revision 7)
 
@@ -20,7 +146,7 @@ Statusregeln, lokale Speicherung, Konfliktschutz und Backup gelten weiter.
   leere und fehlende Werte löschen nichts. Typ-, Datums- oder Linkfehler
   verwerfen den gesamten Vorschlag. Die Vorschau zeigt nur Änderungen,
   bei vorhandenen Angaben mit bisherigem und vorgeschlagenem Wert.
-  Endliche Zahlen in Textfeldern werden als Text übernommen. Ein bisher unbekannter Kontakt gilt als neue Angabe. Bei einem Schreibkonflikt lädt die Bestätigung sofort die aktuelle Ansicht.
+  Endliche Zahlen in Textfeldern außerhalb der Kontaktangaben werden als Text übernommen. Ein bisher unbekannter Kontakt gilt als neue Angabe. Bei einem Schreibkonflikt lädt die Bestätigung sofort die aktuelle Ansicht.
   Erst die ausdrückliche Bestätigung speichert. Manuelles Einfügen bleibt möglich.
 - Standardansicht ist der Steckbrief. Titelersatz ist die Domain mit Pfad (bei langen Pfaden mit gekürztem Anfang). Lange
   Texte sind aufklappbar, leere Werte entfallen. „Bearbeiten“ öffnet die
@@ -681,7 +807,7 @@ Der Recherche-Prompt enthält bewusst keine Profildaten.
   Notizen, Textbausteine, Profil) werden ausschließlich über
   `textContent` bzw. `value` ausgegeben – nie über `innerHTML` o. Ä.
 - Als klickbarer Link (`href`) wird nur eine URL gesetzt, die `pruefeUrl`
-  besteht (http/https). Das gilt auch nach einem Import.
+  besteht (http/https). Für Kontaktaktionen darf die App aus einer geprüften Telefonnummer oder E-Mail-Adresse ein tel:- oder mailto:-Ziel erzeugen. Das gilt auch nach einem Import.
 
 **Repo**
 

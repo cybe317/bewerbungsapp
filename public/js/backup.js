@@ -1,6 +1,6 @@
 function erzeugeExport(daten, exportiertAm) {
-  const { profil, stellen, textbausteine } = daten;
-  return { app: "bewerbungs-app", formatVersion: FORMAT_VERSION, exportiertAm, daten: { profil, stellen, textbausteine } };
+  const { profil, stellen, textbausteine, infos } = daten;
+  return { app: "bewerbungs-app", formatVersion: FORMAT_VERSION, exportiertAm, daten: { profil, stellen, textbausteine, infos } };
 }
 
 function exportHinweis(daten, heute) {
@@ -95,5 +95,8 @@ function pruefeImport(text, heute) {
     bausteinIds.add(b.id);
     return { id: b.id, ...importFelder(b, TEXTBAUSTEIN_FELDER, ort) };
   });
+  /* Backups vor Revision 9 haben keine Infos. Art, Text und doppelte IDs
+     hat pruefeGespeicherteStruktur oben schon geprüft. */
+  daten.infos = (quelle.infos || []).map((info, i) => ({ id: info.id, ...pruefeInfoEintrag(info, "Info " + (i + 1)) }));
   return daten;
 }

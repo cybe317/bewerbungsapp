@@ -223,3 +223,16 @@ summary { min-height: 44px; padding: 10px 0; cursor: pointer; font-weight: 600; 
 .knopfreihe a { display: inline-flex; align-items: center; padding: 8px 12px; min-height: 44px; }
 .portalaktion { border-radius: var(--radius); background: var(--akzent); color: var(--akzent-text); }
 .stellenkarten small { font-weight: 600; }
+
+/* Infos über mich (Revision 9) */
+.infoliste li { padding: 8px 14px; }
+.infoliste p { white-space: pre-wrap; overflow-wrap: anywhere; margin: 6px 0; }
+.infokopf { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.infokopf .haken { display: inline-flex; align-items: center; justify-content: center; min-width: 44px; min-height: 44px; margin: 0; cursor: pointer; }
+.infokopf input[type="checkbox"] { width: 24px; height: 24px; margin: 0; }
+.infoliste select { width: auto; font-size: 1rem; min-height: 44px; }
+.infobearbeitung select { display: block; margin-bottom: 8px; }
+.infovorschau:not(:empty) { margin: 14px 0; padding: 12px 14px; border: 1px solid var(--akzent); border-radius: var(--radius); }
+.infoliste li > .knopfreihe { display: flex; justify-content: flex-end; gap: 8px; margin: 0; }
+.infoliste li > .knopfreihe button { width: auto; flex: 0 0 auto; padding: 6px 14px; }
+.fremdtext { white-space: pre-wrap; overflow-wrap: anywhere; max-height: 40vh; overflow: auto; }

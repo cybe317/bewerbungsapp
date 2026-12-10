@@ -716,6 +716,253 @@ test("Importfehler bei titelloser Stelle nennt Domain und Pfad", () => {
   erwartetFehler(() => pruefeImport(JSON.stringify(datei), HEUTE), /beispiel\.de\/jobs\/7.*Stunden/);
 });
 
+test("Kontakt aus Altbestand bleibt vollständig und bietet Kontaktwege", () => {
+  const exportdatei = fiktiverExport();
+  const alt = exportdatei.daten.stellen[0];
+  const text = "Team Beispiel, team@beispiel.invalid, +49 30 000000, Beispielweg 7";
+  alt.kontakt = text;
+  KONTAKTANGABEN.forEach(([name]) => { delete alt[name]; delete alt[name + "QuelleUrl"]; });
+  const daten = pruefeImport(JSON.stringify(exportdatei), HEUTE);
+  const stelle = daten.stellen[0];
+  const wege = freitextKontaktwege(stelle.kontakt);
+  gleich(wege.map((weg) => weg.href), ["mailto:team@beispiel.invalid", "tel:+4930000000"]);
+  const neu = vergleicheKontaktangabe(stelle, "kontaktTelefon", "+49 30 000001", "", wege);
+  wahr(neu.konflikt);
+  gleich(neu.bisher, "+49 30 000000");
+  Object.assign(stelle, pruefeKiAntwort('{"kontaktName":"Team Beispiel","kontaktEmail":"team@beispiel.invalid","bewerbungsfrist":"2026-12-20"}'));
+  gleich(pruefeImport(JSON.stringify(erzeugeExport(daten, exportdatei.exportiertAm)), HEUTE).stellen[0], stelle);
+  gleich(stelle.kontakt, text);
+  gleich(kontaktAktion("kontaktEmail", "a@beispiel.invalid?bcc=x"), "");
+});
+
+test("Kontaktvorschlag bindet Quelle an die gewählte Nummer", () => {
+  const stelle = { kontaktTelefon: "+49 30 000000", kontaktTelefonQuelleUrl: "https://beispiel.de/team" };
+  const gleichwertig = vergleicheKontaktangabe(stelle, "kontaktTelefon", "+49-30-000000", "", []);
+  wahr(gleichwertig.gleich);
+  gleich(gleichwertig.auswahl, {});
+  const neu = vergleicheKontaktangabe(stelle, "kontaktTelefon", "030 000001", "https://beispiel.de/jobs", []);
+  wahr(neu.konflikt);
+  gleich(neu.auswahl, { kontaktTelefon: "030 000001", kontaktTelefonQuelleUrl: "https://beispiel.de/jobs" });
+});
+
+test("Linkvorschau behält den Original-Link bei reinem Formatunterschied", () => {
+  const feld = { typ: "url" };
+  const alt = "https://beispiel.de/job?titel=A%20B&id=7";
+  wahr(gleicherVorschlagswert(feld, alt, "https://beispiel.de/job?id=7&titel=A+B"));
+  gleich(gleicherVorschlagswert(feld, alt, alt + "#bewerben"), false);
+  gleich(gleicherVorschlagswert(feld, alt, alt.replace("id=7", "id=8")), false);
+});
+
+/* ---- Revision 9: Infos über mich (nur fiktive Angaben) ---- */
+
+function fehlerText(fn) {
+  try { fn(); } catch (fehler) { return fehler.message; }
+  return "";
+}
+
+test("R9 JSON aus dem Lebenslauf-Prompt mit Begleittext", () => {
+  const antwort = "Hier ist das Ergebnis:\n```json\n" + JSON.stringify({ infos: [
+    { art: "kenntnis", text: "Python (Pandas)" },
+    { art: "erfahrung", titel: "Werkstudent IT", zeitraum: "2024–2025", ort: "Beispiel GmbH", text: "Skripte geschrieben" },
+    { art: "Hobby", text: "Klettern" },
+    { art: "kenntnis", text: "<b>SQL</b>" }
+  ] }) + "\n```\nViel Erfolg!";
+  const ergebnis = erkenneInfos(antwort);
+  gleich(ergebnis.format, "json");
+  gleich(ergebnis.eintraege, [
+    { art: "kenntnis", text: "Python (Pandas)" },
+    { art: "erfahrung", text: "Werkstudent IT, 2024–2025, Beispiel GmbH: Skripte geschrieben" },
+    { art: "sonstiges", text: "Klettern" },
+    { art: "kenntnis", text: "<b>SQL</b>" }
+  ]);
+  gleich(erkenneInfos('[{"art":"sprache","text":"Englisch C1"}, "Führerschein B"]').eintraege,
+    [{ art: "sprache", text: "Englisch C1" }, { art: "sonstiges", text: "Führerschein B" }]);
+});
+
+test("R9 JSON mit Rubriken als Schlüssel", () => {
+  const ergebnis = erkenneInfos('{"Skills": ["Python", "SQL"], "Sprachen": "Deutsch (Muttersprache), Englisch (C1, fließend)", "Hobbys": "Klettern", "Zertifikate": null}');
+  gleich(ergebnis.eintraege, [
+    { art: "kenntnis", text: "Python" }, { art: "kenntnis", text: "SQL" },
+    { art: "sprache", text: "Deutsch (Muttersprache)" }, { art: "sprache", text: "Englisch (C1, fließend)" },
+    { art: "sonstiges", text: "Hobbys: Klettern" }
+  ]);
+});
+
+test("R9 ungültiges JSON wird abgelehnt, kein Rückfall auf Freitext", () => {
+  wahr(/ungültig/.test(fehlerText(() => erkenneInfos('```json\n{"infos": [{"art": "kenntnis", "text": "Python"\n```'))));
+  wahr(/ungültig/.test(fehlerText(() => erkenneInfos('{"infos": [ "abgeschnitten'))));
+  gleich(fehlerText(() => erkenneInfos('{"infos": [{"art": "kenntnis"}]}')), "Eintrag 1: Text fehlt.");
+  gleich(fehlerText(() => erkenneInfos('{"infos": [{"text": "x", "geheim": 1}]}')), "Eintrag 1: unbekanntes Feld geheim.");
+  gleich(fehlerText(() => erkenneInfos('{"infos": [{"text": 5}]}')), "Eintrag 1: text muss Text sein.");
+  gleich(fehlerText(() => erkenneInfos('{"infos": "Python"}')), "„infos“ muss eine Liste sein.");
+  wahr(/genau einen/.test(fehlerText(() => erkenneInfos("```json\n[]\n```\n```json\n[]\n```"))));
+  wahr(/länger als 4000/.test(fehlerText(() => erkenneInfos(JSON.stringify(["x".repeat(4001)])))));
+  gleich(fehlerText(() => erkenneInfos("  \n ")), "Bitte zuerst Text einfügen.");
+});
+
+test("R9 gegliederter Text: Überschriften, Aufzählungen, Rubrikzeilen", () => {
+  const text = [
+    "## Kenntnisse",
+    "- Python, SQL; Excel (Pivot, SVerweis)",
+    "- Erfahrung mit Datenanalyse in mehreren Projekten, insbesondere mit großen Tabellen und Berichten",
+    "",
+    "**Berufserfahrung**",
+    "**Werkstudent bei Beispiel GmbH (2024–2025)**",
+    "* Tickets bearbeitet",
+    "  und Skripte gepflegt",
+    "",
+    "Sprachen: Deutsch, Englisch (C1)",
+    "",
+    "## Hobbys",
+    "1. Klettern"
+  ].join("\n");
+  const ergebnis = erkenneInfos(text);
+  gleich(ergebnis.format, "gegliedert");
+  gleich(ergebnis.eintraege, [
+    { art: "kenntnis", text: "Python" }, { art: "kenntnis", text: "SQL" },
+    { art: "kenntnis", text: "Excel (Pivot, SVerweis)" },
+    { art: "kenntnis", text: "Erfahrung mit Datenanalyse in mehreren Projekten, insbesondere mit großen Tabellen und Berichten" },
+    { art: "erfahrung", text: "Werkstudent bei Beispiel GmbH (2024–2025): Tickets bearbeitet\nund Skripte gepflegt" },
+    { art: "sprache", text: "Deutsch" }, { art: "sprache", text: "Englisch (C1)" },
+    { art: "sonstiges", text: "Hobbys: Klettern" }
+  ]);
+});
+
+test("R9 Freitext: ein Eintrag je Absatz, URL ist keine Rubrik", () => {
+  const ergebnis = erkenneInfos("Ich habe ein Tutorium in Statistik gegeben.\nDabei habe ich Übungen erstellt.\n\nPortfolio: https://beispiel.de/portfolio");
+  gleich(ergebnis.format, "freitext");
+  gleich(ergebnis.eintraege, [
+    { art: "sonstiges", text: "Ich habe ein Tutorium in Statistik gegeben.\nDabei habe ich Übungen erstellt." },
+    { art: "sonstiges", text: "Portfolio: https://beispiel.de/portfolio" }
+  ]);
+});
+
+test("R9 Dubletten in der Eingabe und gegen Gespeichertes", () => {
+  gleich(erkenneInfos("Skills: Python, python., SQL").eintraege, [{ art: "kenntnis", text: "Python" }, { art: "kenntnis", text: "SQL" }]);
+  const vorhanden = [{ id: "1", art: "kenntnis", text: "  PYTHON " }];
+  gleich(neueInfosOhneDubletten([{ art: "kenntnis", text: "Python!" }, { art: "sonstiges", text: "Python" }], vorhanden),
+    [{ art: "sonstiges", text: "Python" }]);
+});
+
+test("R9 Bewerbungs-Prompt enthält Infos gruppiert, Erfassungs-Prompt nicht", () => {
+  const infos = [
+    { id: "1", art: "sprache", text: "Englisch C1" },
+    { id: "2", art: "kenntnis", text: "Python" },
+    { id: "3", art: "erfahrung", text: "Werkstudent IT\nTickets bearbeitet" }
+  ];
+  const stelle = beispielStelle("https://beispiel-firma.de/jobs/1", { anzeigentext: "Fiktive Anzeige", motivation: "Fiktiv" });
+  const p = erzeugeBewerbungsPrompt(leeresProfil(), stelle, infos);
+  wahr(p.text.includes("## Weitere Infos über mich\nWähle daraus die Angaben aus, die zu dieser Stelle passen."), p.text);
+  wahr(p.text.includes("### Kenntnisse & Werkzeuge\n- Python\n### Erfahrung\n- Werkstudent IT\n  Tickets bearbeitet\n### Sprachen\n- Englisch C1"), p.text);
+  wahr(p.text.indexOf("## Weitere Infos") < p.text.indexOf("## Meine Motivation"));
+  gleich(p.warnungen, ["Keine Projekte im Profil"]);
+  gleich(erzeugeBewerbungsPrompt(leeresProfil(), stelle, [{ id: "4", art: "projekt", text: "Fiktives Projekt" }]).warnungen, []);
+  wahr(!erzeugeBewerbungsPrompt(leeresProfil(), stelle).text.includes("Weitere Infos"));
+  wahr(erzeugeBewerbungsPrompt(leeresProfil(), stelle, [{ id: "5", art: "sonstiges", text: "x".repeat(12001) }]).warnungen
+    .includes("Viele Infos – der Prompt ist sehr lang"));
+  wahr(!erzeugeErfassungsPrompt(stelle).text.includes("Python"));
+  const lebenslauf = erzeugeLebenslaufPrompt().text;
+  wahr(lebenslauf.includes('"infos"') && lebenslauf.includes("kenntnis (Kenntnisse & Werkzeuge)"));
+  wahr(/Anschrift, Geburtsdatum, Telefonnummer, E-Mail, Foto/.test(lebenslauf));
+  gleich(erkenneInfos(lebenslauf.slice(lebenslauf.indexOf("{"))).format, "json");
+});
+
+test("R9 Infos im Backup, alte Backups und Prüfung", () => {
+  const datei = fiktiverExport();
+  datei.daten.infos = [{ id: "a", art: "kenntnis", text: "Python" }, { id: "b", art: "erfahrung", text: "Fiktiver Job" }];
+  gleich(pruefeImport(JSON.stringify(datei), HEUTE).infos, datei.daten.infos);
+  const daten = pruefeImport(JSON.stringify(datei), HEUTE);
+  gleich(pruefeImport(JSON.stringify(erzeugeExport(daten, HEUTE + "T12:00:00.000Z")), HEUTE).infos, datei.daten.infos);
+  const alt = fiktiverExport();
+  delete alt.daten.infos;
+  gleich(pruefeImport(JSON.stringify(alt), HEUTE).infos, []);
+  datei.daten.infos[1].art = "geheim";
+  gleich(fehlerText(() => pruefeImport(JSON.stringify(datei), HEUTE)), "Info 2: unbekannte Art.");
+  datei.daten.infos[1] = { id: "a", art: "kenntnis", text: "SQL" };
+  gleich(fehlerText(() => pruefeImport(JSON.stringify(datei), HEUTE)), "Info 2: doppelte id");
+  datei.daten.infos = "Python";
+  gleich(fehlerText(() => pruefeImport(JSON.stringify(datei), HEUTE)), "infos ist keine Liste");
+  gleich(ergaenzeStandardwerte({ formatVersion: FORMAT_VERSION }).infos, []);
+  gleich(pruefeGespeicherteStruktur({ formatVersion: FORMAT_VERSION, infos: [{ id: "x" }] }), "Info 1: unbekannte Art.");
+});
+
+/* ---- Revision 9: Reviewbefunde von Codex ---- */
+
+test("R9b Grenze 4000 Zeichen gilt nach dem Zusammensetzen, Backup bleibt importierbar", () => {
+  const text = "x".repeat(4000);
+  wahr(/länger als 4000/.test(fehlerText(() => erkenneInfos(JSON.stringify({ infos: [{ art: "zertifikat", titel: "Kurstitel", text }] })))));
+  gleich(erkenneInfos(JSON.stringify({ infos: [{ art: "zertifikat", text }] })).eintraege[0].text.length, 4000);
+  wahr(/länger als 4000/.test(fehlerText(() => erkenneInfos("## Hobbys\n- " + "y".repeat(3995)))));
+  const datei = fiktiverExport();
+  datei.daten.infos = [{ id: "a", art: "zertifikat", text }];
+  const daten = pruefeImport(JSON.stringify(datei), HEUTE);
+  gleich(pruefeImport(JSON.stringify(erzeugeExport(daten, HEUTE + "T12:00:00.000Z")), HEUTE).infos, datei.daten.infos);
+});
+
+test("R9b JSON nach Einleitung erkannt, abgeschnitten oder mit Restzeichen abgelehnt", () => {
+  const ungueltig = /ungültig oder unvollständig/;
+  wahr(ungueltig.test(fehlerText(() => erkenneInfos('Hier die Daten:\n{"infos":['))));
+  wahr(ungueltig.test(fehlerText(() => erkenneInfos('{"infos":["SQL"]},'))));
+  wahr(ungueltig.test(fehlerText(() => erkenneInfos('Hier: {"infos": ["SQL"]'))));
+  gleich(erkenneInfos('Hier die Daten:\n{"infos": ["SQL"]}\nViel Erfolg!').eintraege, [{ art: "sonstiges", text: "SQL" }]);
+  gleich(erkenneInfos('Gern: {"infos": [{"art": "kenntnis", "text": "SQL"}]}').eintraege, [{ art: "kenntnis", text: "SQL" }]);
+  /* Eckige Klammer im Freitext ist kein JSON. */
+  gleich(erkenneInfos("[Lücke 2023] Auslandssemester").format, "freitext");
+  /* Stellenimport unverändert. */
+  gleich(pruefeKiAntwort('Hier: {"titel": "Werkstudent Daten"} danke').titel, "Werkstudent Daten");
+});
+
+test("R9b kopierter Lebenslauf: Stationen, Tabs, zwei Stationen hintereinander", () => {
+  const text = [
+    "Berufserfahrung",
+    "09/2024 – heute\tTutor Statistik, Beispiel-Universität",
+    "• Übungen konzipiert",
+    "• Fragen beantwortet",
+    "03/2023 – 08/2024",
+    "Werkstudent IT, Beispiel GmbH",
+    "",
+    "• Tickets bearbeitet",
+    "Kenntnisse\tPython, SQL",
+    "Sprachen\tDeutsch (Muttersprache), Englisch (C1)"
+  ].join("\n");
+  gleich(erkenneInfos(text).eintraege, [
+    { art: "erfahrung", text: "09/2024 – heute Tutor Statistik, Beispiel-Universität: Übungen konzipiert" },
+    { art: "erfahrung", text: "09/2024 – heute Tutor Statistik, Beispiel-Universität: Fragen beantwortet" },
+    { art: "erfahrung", text: "03/2023 – 08/2024, Werkstudent IT, Beispiel GmbH: Tickets bearbeitet" },
+    { art: "kenntnis", text: "Python" }, { art: "kenntnis", text: "SQL" },
+    { art: "sprache", text: "Deutsch (Muttersprache)" }, { art: "sprache", text: "Englisch (C1)" }
+  ]);
+});
+
+test("R9b Rubrikzeile nach laufendem Absatz, Sätze bleiben ganz, App-Namen als Rubrik", () => {
+  gleich(erkenneInfos("Mein Ziel: Daten verständlich erklären.\nSkills: SQL, Python").eintraege, [
+    { art: "sonstiges", text: "Mein Ziel: Daten verständlich erklären." },
+    { art: "kenntnis", text: "SQL" }, { art: "kenntnis", text: "Python" }
+  ]);
+  gleich(erkenneInfos("## Sprachen\nIch spreche Englisch, auch im Beruf.").eintraege,
+    [{ art: "sprache", text: "Ich spreche Englisch, auch im Beruf." }]);
+  gleich(erkenneInfos("## Sprachen\nEnglisch, auch im Beruf").eintraege,
+    [{ art: "sprache", text: "Englisch, auch im Beruf" }]);
+  gleich(erkenneInfos("Kenntnisse & Werkzeuge: Git, Docker").eintraege,
+    [{ art: "kenntnis", text: "Git" }, { art: "kenntnis", text: "Docker" }]);
+  gleich(erkenneInfos('{"Stärken & Soft Skills": ["Geduld"]}').eintraege, [{ art: "staerke", text: "Geduld" }]);
+});
+
+test("R9b Dublette auch mit Leerzeichen vor dem Satzzeichen", () => {
+  gleich(neueInfosOhneDubletten([{ art: "kenntnis", text: "SQL ." }, { art: "kenntnis", text: "SQL ;!" }],
+    [{ id: "1", art: "kenntnis", text: "SQL" }]), []);
+});
+
+test("R9b Laden prüft Infos wie der Import", () => {
+  const basis = { formatVersion: FORMAT_VERSION };
+  gleich(pruefeGespeicherteStruktur({ ...basis, infos: [{ id: "a", art: "geheim", text: "x" }] }), "Info 1: unbekannte Art.");
+  gleich(pruefeGespeicherteStruktur({ ...basis, infos: [{ id: "a", art: "kenntnis", text: "x" }, { id: "a", art: "kenntnis", text: "y" }] }), "Info 2: doppelte id");
+  gleich(pruefeGespeicherteStruktur({ ...basis, infos: [{ id: "a", art: "kenntnis", text: "z".repeat(4001) }] }),
+    "Info 1: Text ist länger als 4000 Zeichen. Bitte aufteilen.");
+  gleich(pruefeGespeicherteStruktur({ ...basis, infos: [{ art: "kenntnis", text: "x" }] }), "Info 1: id fehlt");
+  gleich(pruefeGespeicherteStruktur({ ...basis, infos: [{ id: "a", art: "kenntnis", text: "Python" }] }), null);
+});
+
 /* ---- Ausgabe ---- */
 
 fuehreTestsAus().then(() => {
@@ -729,4 +976,80 @@ fuehreTestsAus().then(() => {
     li.textContent = (e.ok ? "✓ " : "✗ ") + e.name + (e.ok ? "" : " – " + e.meldung);
     return li;
   }));
+});
+
+/* ---- Revision 9: zweites Review von Codex ---- */
+
+test("R9c Bearbeitung: nur geänderte Felder, gleiches Feld ist Konflikt", () => {
+  const ausgang = { art: "kenntnis", text: "SQL" };
+  /* Anderes Fenster ändert die Art, hier nur der Text: beides bleibt. */
+  gleich(fuehreInfoBearbeitungZusammen({ art: "projekt", text: "SQL" }, ausgang, { art: "kenntnis", text: "SQL (Grundlagen)" }),
+    { aenderung: { text: "SQL (Grundlagen)" }, konflikte: [] });
+  /* Beide ändern den Text verschieden: Konflikt. */
+  gleich(fuehreInfoBearbeitungZusammen({ art: "kenntnis", text: "SQL, PostgreSQL" }, ausgang, { art: "kenntnis", text: "SQL (Grundlagen)" }).konflikte, ["text"]);
+  /* Beide gleich geändert: kein Konflikt. */
+  gleich(fuehreInfoBearbeitungZusammen({ art: "projekt", text: "SQL" }, ausgang, { art: "projekt", text: "SQL" }).konflikte, []);
+});
+
+test("R9c JSON nur am Anfang, im Codeblock oder nach Einleitung; Fehler gemeldet", () => {
+  const ungueltig = /ungültig oder unvollständig/;
+  wahr(ungueltig.test(fehlerText(() => erkenneInfos('{infos: ["SQL"]}'))));
+  wahr(ungueltig.test(fehlerText(() => erkenneInfos("['Python', 'SQL']"))));
+  gleich(erkenneInfos('Im Projekt habe ich Beispiele wie {"infos":["SQL"]} dokumentiert.').format, "freitext");
+  wahr(/weiterer Block/.test(fehlerText(() => erkenneInfos('{"infos":["SQL"]}\n{"infos":['))));
+  gleich(erkenneInfos('Hier die Daten:\n{"infos": ["SQL"]}\nViel Erfolg!').eintraege, [{ art: "sonstiges", text: "SQL" }]);
+  gleich(erkenneInfos('{"infos": [{"text": "Klammer } im Text"}]}').eintraege, [{ art: "sonstiges", text: "Klammer } im Text" }]);
+});
+
+test("R9c Zwischenüberschrift und Zeitraum bilden gemeinsam die Station", () => {
+  const text = "## Berufserfahrung\n**Tutor, Beispiel-Uni**\n09/2024 – heute\n- Übungen geleitet\n" +
+    "**Werkstudent, Beispiel GmbH**\n03/2023 – 08/2024\n- Tickets bearbeitet";
+  gleich(erkenneInfos(text).eintraege, [
+    { art: "erfahrung", text: "Tutor, Beispiel-Uni, 09/2024 – heute: Übungen geleitet" },
+    { art: "erfahrung", text: "Werkstudent, Beispiel GmbH, 03/2023 – 08/2024: Tickets bearbeitet" }
+  ]);
+});
+
+test("R9c Satz vor Leerzeile ist keine Station", () => {
+  gleich(erkenneInfos("Ich spreche außerdem Englisch.\n\n- Führerschein Klasse B").eintraege, [
+    { art: "sonstiges", text: "Ich spreche außerdem Englisch." },
+    { art: "sonstiges", text: "Führerschein Klasse B" }
+  ]);
+});
+
+test("R9c Skills mit Schlusspunkt, eingerückte Fortsetzung", () => {
+  gleich(erkenneInfos("Skills: Python, SQL, Excel.").eintraege,
+    [{ art: "kenntnis", text: "Python" }, { art: "kenntnis", text: "SQL" }, { art: "kenntnis", text: "Excel" }]);
+  gleich(erkenneInfos("Skills: Python\n  mit Pandas").eintraege, [{ art: "kenntnis", text: "Python\nmit Pandas" }]);
+});
+
+/* ---- Revision 9: drittes Review von Codex ---- */
+
+test("R9d JSON: Codeblock mit Rest, Einleitung mit Leerzeile", () => {
+  const zaun = "```";
+  wahr(/weiterer Block/.test(fehlerText(() => erkenneInfos(zaun + 'json\n{"infos":["SQL"]}\n' + zaun + '\n{"infos":['))));
+  gleich(erkenneInfos(zaun + 'json\n{"infos":["SQL"]}\n' + zaun + "\nViel Erfolg!").eintraege, [{ art: "sonstiges", text: "SQL" }]);
+  gleich(erkenneInfos('Hier sind deine Angaben:\n\n{"infos": [{"art": "kenntnis", "text": "SQL"}]}').eintraege, [{ art: "kenntnis", text: "SQL" }]);
+  wahr(/ungültig oder unvollständig/.test(fehlerText(() => erkenneInfos('Hier sind deine Angaben:\n\n{"infos": ['))));
+});
+
+test("R9d Freitext mit eckiger Klammer bleibt Freitext", () => {
+  gleich(erkenneInfos("[2024] Tutor im Beispielverein").eintraege, [{ art: "sonstiges", text: "[2024] Tutor im Beispielverein" }]);
+  gleich(erkenneInfos("Projektbeschreibung: [intern] Messdaten ausgewertet").eintraege,
+    [{ art: "sonstiges", text: "Projektbeschreibung: [intern] Messdaten ausgewertet" }]);
+  wahr(/ungültig/.test(fehlerText(() => erkenneInfos("[1, 2"))));
+});
+
+test("R9d Station mit „Seit“ und Abkürzung am Zeilenende", () => {
+  gleich(erkenneInfos("Seit 09/2024\nTutor beim Beispielverein\n\n- Übungen geleitet").eintraege,
+    [{ art: "sonstiges", text: "Seit 09/2024, Tutor beim Beispielverein: Übungen geleitet" }]);
+  gleich(erkenneInfos("## Berufserfahrung\n03/2023 – 08/2024\nTrainer, Beispiel e. V.\n- Kurse geplant").eintraege,
+    [{ art: "erfahrung", text: "03/2023 – 08/2024, Trainer, Beispiel e. V.: Kurse geplant" }]);
+});
+
+test("R9d Satz in Sprachen bleibt ganz, Rubrik vor Einrückung", () => {
+  gleich(erkenneInfos("## Sprachen\nFranzösisch verstehe ich gut, sprechen fällt mir schwer.").eintraege,
+    [{ art: "sprache", text: "Französisch verstehe ich gut, sprechen fällt mir schwer." }]);
+  gleich(erkenneInfos("Skills: Python\n  Sprachen: Englisch").eintraege,
+    [{ art: "kenntnis", text: "Python" }, { art: "sprache", text: "Englisch" }]);
 });

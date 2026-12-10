@@ -3,6 +3,14 @@
 
 const FORMAT_VERSION = 1;
 
+const KONTAKTANGABEN = [
+  ["kontaktName", "Ansprechperson oder Team"],
+  ["kontaktEmail", "E-Mail"],
+  ["kontaktTelefon", "Telefon Recruiting"],
+  ["kontaktZentrale", "Telefon Zentrale"],
+  ["kontaktAnschrift", "Anschrift"]
+];
+
 /* Eine Definition für alle Stellenfelder: steuert Standardwerte,
    Prüfung und das Formular der Detailansicht. */
 const STELLEN_FELDER = [
@@ -18,7 +26,11 @@ const STELLEN_FELDER = [
   { name: "anforderungen", label: "Anforderungen", typ: "langtext", gruppe: "Anzeige" },
   { name: "originalanzeigeUrl", label: "Originalanzeige (Firmenwebsite)", typ: "url", gruppe: "Recherche" },
   { name: "bewerbungsUrl", label: "Bewerbungslink", typ: "url", gruppe: "Recherche" },
-  { name: "kontakt", label: "Kontakt", typ: "text", gruppe: "Recherche", hinweis: "Name und Funktion oder Kontaktadresse" },
+  ...KONTAKTANGABEN.flatMap(([name, label]) => [
+    { name, label, typ: "text", gruppe: "Recherche" },
+    { name: name + "QuelleUrl", label: "Quelle für " + label, typ: "url", gruppe: "Recherche" }
+  ]),
+  { name: "kontakt", label: "Kontakt (Freitext)", typ: "langtext", gruppe: "Recherche" },
   { name: "kontaktQuelleUrl", label: "Quelle für den Kontakt", typ: "url", gruppe: "Recherche" },
   { name: "kontaktIstAllgemein", label: "Allgemeiner Kontakt, keine bestimmte Person", typ: "schalter", gruppe: "Recherche" },
   { name: "motivation", label: "Motivation", typ: "langtext", gruppe: "Bewerbung" },
@@ -95,6 +107,7 @@ function leereDaten() {
     profil: leeresProfil(),
     stellen: [],
     textbausteine: [],
+    infos: [],
     einstellungen: { letzterExport: null }
   };
 }
@@ -159,6 +172,18 @@ function pruefeGespeicherteStruktur(d) {
       return "Textbaustein " + (index + 1) + ": id fehlt";
     }
   }
+  if ("infos" in d) {
+    if (!Array.isArray(d.infos)) return "infos ist keine Liste";
+    /* Gleiche Regeln wie beim Backup-Import (SPEC Revision 9). */
+    const ids = new Set();
+    for (const [index, info] of d.infos.entries()) {
+      const ort = "Info " + (index + 1);
+      if (!istObjekt(info) || !istNichtleererText(info.id)) return ort + ": id fehlt";
+      if (ids.has(info.id)) return ort + ": doppelte id";
+      ids.add(info.id);
+      try { pruefeInfoEintrag(info, ort); } catch (fehler) { return fehler.message; }
+    }
+  }
   if ("einstellungen" in d && !istObjekt(d.einstellungen)) return "einstellungen ist kein Objekt";
   return null;
 }
@@ -169,6 +194,7 @@ function ergaenzeStandardwerte(daten) {
   const voll = leereDaten();
   if (daten.profil) Object.assign(voll.profil, daten.profil);
   if (daten.textbausteine) voll.textbausteine = daten.textbausteine;
+  if (daten.infos) voll.infos = daten.infos;
   if (daten.einstellungen) Object.assign(voll.einstellungen, daten.einstellungen);
   if (daten.stellen) {
     voll.stellen = daten.stellen.map((s) => {

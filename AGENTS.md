@@ -22,8 +22,8 @@ fragen, nicht raten.
   DOM-Zugriffe und mit `heute` als Parameter, damit sie in
   `tests/tests.html` mit festem Datum prüfbar ist.
 - Gespeicherte oder importierte Texte nur über `textContent`/`value`
-  ausgeben, nie über `innerHTML`. Als `href` nur URLs setzen, die
-  `pruefeUrl` bestehen.
+  ausgeben, nie über `innerHTML`. Weblinks mit `pruefeUrl` prüfen. Für Kontaktaktionen erzeugt ausschließlich
+  `kontaktAktion` aus einer validierten Adresse oder Nummer ein `mailto:`- bzw. `tel:`-Ziel.
 
 ## Ordner
 - App-Dateien liegen in `public/`. Nur dieser Ordner wird veröffentlicht.
@@ -43,9 +43,12 @@ fragen, nicht raten.
 - Zwischenablage nur auf ausdrücklichen Tipp lesen oder schreiben.
 
 ## Rollen
-- **Codex** baut.
-- **Claude Code** prüft gegen `docs/SPEC.md` und die Abnahmekriterien
+- **Claude Code** baut.
+- **Codex** prüft gegen `docs/SPEC.md` und die Abnahmekriterien
   (Abschnitt 6).
+- Ablauf, Stichworte („prüf“, „korrigier“, „bau“, „tausch“) und
+  Prüfliste: `docs/PRUEFEN.md`. Prüfauftrag und Prüfergebnis stehen in
+  `docs/HANDOFF.md`, nicht im Chat.
 
 ## Übergabe
 - Nach jeder Aufgabe `docs/HANDOFF.md` aktualisieren: erledigt, offen,
