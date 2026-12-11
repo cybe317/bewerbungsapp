@@ -36,13 +36,29 @@ function ansichtSteckbrief(id) {
     return ok;
   }
 
+  /* Ein Prompt-Objekt { text, hinweis, warnungen } für Kopieren und
+     Ausweichdialog, beim ersten und beim erneuten Kopieren gleich. */
+  function erzeugePrompt(erfassung) {
+    const daten = datenspeicher.lesen();
+    return erfassung ? erzeugeErfassungsPrompt(stelle) : erzeugeBewerbungsPrompt(daten.profil, stelle, daten.infos);
+  }
+  const manuellKopieren = (prompt) => markiereAlles(oeffneVorschau("Prompt manuell kopieren", prompt));
+
   async function promptKopieren(erfassung) {
-    const prompt = erfassung ? erzeugeErfassungsPrompt(stelle) : erzeugeBewerbungsPrompt(datenspeicher.lesen().profil, stelle, datenspeicher.lesen().infos);
+    const prompt = erzeugePrompt(erfassung);
     const kopiert = await kopiereText(prompt.text);
     if (!karte.isConnected) return;
     if (await speichern({ fortschritt: erfassung ? "erfassung" : "anschreiben" }, kopiert ? "Prompt kopiert" : "")) {
-      if (!kopiert) markiereAlles(oeffneVorschau("Prompt manuell kopieren", prompt));
+      if (!kopiert) manuellKopieren(prompt);
     }
+  }
+
+  /* Erneut kopieren: gleicher Prompt, gleicher Ausweichweg (mit Hinweis
+     und Warnungen), Schritt bleibt unverändert. */
+  async function promptErneutKopieren(erfassung) {
+    const prompt = erzeugePrompt(erfassung);
+    if (await kopiereText(prompt.text)) zeigeMeldung("Prompt kopiert");
+    else if (karte.isConnected) manuellKopieren(prompt);
   }
 
   function vorschau(text, entwurf) {
@@ -161,6 +177,13 @@ function ansichtSteckbrief(id) {
       aktionen.append(link);
     }
   } else aktionen.append(aktionsknopf(ziel, aktion[ziel], "haupt"));
+  /* Wartet die Karte auf die Antwort aus dem Chat, bleibt der Prompt mit
+     einem Tipp erneut kopierbar (z. B. neuer Chat, Zwischenablage
+     überschrieben). Der Schritt ändert sich dadurch nicht. */
+  const erneut = { "KI-Antwort einfügen": true, "Entwurf einfügen": false }[ziel];
+  if (erneut !== undefined) {
+    aktionen.append(aktionsknopf("Prompt erneut kopieren", () => promptErneutKopieren(erneut)));
+  }
 
   if (ziel === "Bewerbungs-Prompt kopieren") karte.append(el("p", { text: "Der Prompt enthält deine Profilangaben." }));
   if (stelle.nachfassenAm && aktuellerStatus(stelle) !== "gemerkt" && UEBERGAENGE.has(aktuellerStatus(stelle))) {

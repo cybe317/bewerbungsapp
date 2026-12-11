@@ -168,6 +168,9 @@ Statusregeln, lokale Speicherung, Konfliktschutz und Backup gelten weiter.
 | Endstatus | Verlauf ansehen |
 
 Die optionale Fortschrittsangabe merkt die Rückkehr aus Chat bzw. Portal.
+Bei „KI-Antwort einfügen“ und „Entwurf einfügen“ steht neben der
+Hauptaktion „Prompt erneut kopieren“: Es kopiert denselben Prompt (aus
+den aktuellen Daten erzeugt) noch einmal, ohne den Schritt zu ändern.
 Nur eine ausdrückliche Versandbestätigung erzeugt „Beworben“. Bestehende
 Stellen und Backups ohne Zusatzfelder bleiben lesbar. Link-only-Stellen,
 Anforderungen und Fortschritt überstehen Neuladen und Export/Import.

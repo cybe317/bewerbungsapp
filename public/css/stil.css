@@ -199,7 +199,7 @@ dialog {
 }
 dialog::backdrop { background: rgb(0 0 0 / 0.45); }
 dialog h2 { margin-top: 0.2em; }
-dialog textarea { min-height: 40vh; font-size: 15px; }
+dialog textarea { min-height: 40vh; font-size: 16px; } /* ab 16 px kein Zoom auf dem iPhone */
 .warnungen { margin: 0 0 10px; padding: 8px 12px 8px 30px; background: var(--warn-flaeche); border-radius: var(--radius); }
 #vorschau-status { min-height: 1.4em; margin: 8px 0 0; font-weight: 600; }
 

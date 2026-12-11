@@ -1,3 +1,27 @@
+## 2026-12-11 – Korrekturen „Prompt erneut kopieren“
+
+- **Wer:** Claude Code
+- **Was:** Erneutes Kopieren nutzt denselben Ausweichdialog wie das erste Kopieren, mit Hinweis auf Profildaten und Warnungen (gemeinsame Funktionen `erzeugePrompt`, `manuellKopieren`). Dialog-Textfeld auf 16 px.
+- **Warum:** Review von Codex (ein wichtiger, ein kleiner Befund).
+- **Dateien:** public/js/steckbrief.js, public/css/stil.css, docs/HANDOFF.md
+- **Geprüft:** Chrome bei 390 px, fiktive Daten: verweigerte Zwischenablage → erster und erneuter Dialog mit gleichem Hinweis, drei Warnungen, vollständig markiertem Text, 16 px; erlaubte Zwischenablage → „Prompt kopiert“, identischer Text, Fortschritt unverändert.
+
+## 2026-12-11 – Review „Prompt erneut kopieren“
+
+- **Wer:** Codex (Review)
+- **Was:** Prüfbericht und Freigabeentscheidung in der Übergabe dokumentiert.
+- **Warum:** Der manuelle Ausweichweg für den erneut kopierten Bewerbungs-Prompt verliert Hinweis und Warnungen der Vorschau.
+- **Dateien:** docs/HANDOFF.md, docs/AENDERUNGEN.md
+- **Geprüft:** 81/81 Logiktests, beide Promptarten je zweimal erneut kopiert, manueller Dialog und vollständige Markierung bei 390 px.
+
+## 2026-12-11 – Prompt erneut kopieren
+
+- **Wer:** Claude Code
+- **Was:** Im Steckbrief steht neben „KI-Antwort einfügen“ und „Entwurf einfügen“ der Knopf „Prompt erneut kopieren“. Er kopiert den Erfassungs- bzw. Bewerbungs-Prompt (gleiche Erzeugerfunktion) noch einmal, ohne den Schritt zu ändern. SPEC ergänzt.
+- **Warum:** Der Nutzer konnte einen Prompt nach dem ersten Kopieren nicht erneut kopieren, bis er die Antwort eingefügt hatte.
+- **Dateien:** public/js/steckbrief.js, docs/SPEC.md, docs/HANDOFF.md
+- **Geprüft:** Chrome mit fiktiver Stelle und abgefangener Zwischenablage: nach dem Kopieren beide Knöpfe sichtbar, zweimal erneut kopiert mit identischem Text, Schritt und Fortschritt unverändert; Erfassungsweg ebenso.
+
 ## 2026-12-10 – Viertes Review „Infos über mich“
 
 - **Wer:** Codex (Review)

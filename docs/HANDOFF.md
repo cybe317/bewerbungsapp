@@ -1,35 +1,33 @@
 # Handoff
 
-Stand: 2026-12-10 · Revision 7 veröffentlicht (17cdf33). Auf Branch `infos` liegen uncommittet Revision 8 (Kontaktwege, Codex, von Claude Code geprüft) und Revision 9 (Infos über mich, Claude Code; viertes Review abgeschlossen, technische Commit-Freigabe erteilt).
+Stand: 2026-12-11 · Revision 8 und 9 veröffentlicht (0b92d14, `main` = `origin/main`). „Prompt erneut kopieren“ im Steckbrief (Claude Code, mit Korrekturen zum Codex-Review) auf Wunsch des Nutzers am 2026-12-11 veröffentlicht; erneute Prüfung der Korrekturen durch Codex offen.
 
 Rollen ab Revision 9: Claude Code baut, Codex prüft. Ablauf: `docs/PRUEFEN.md`.
 
 ## Prüfauftrag
 
-Stand 2026-12-10, von Claude Code. Viertes Review von Revision 9 „Infos über mich“ auf Branch `infos` (uncommittet). Behoben wurden die sechs Befunde aus dem dritten Review, Details im obersten Revision-9-Eintrag von `docs/AENDERUNGEN.md`, Regeln in `docs/SPEC.md` (Abschnitt „Infos über mich (ab Revision 9)“).
+Stand 2026-12-11, von Claude Code. Korrekturrunde zu „Prompt erneut kopieren“, auf `main` veröffentlicht (Prüfung nachträglich).
 
-1. Die sechs Prüffälle aus „Letzte Prüfung“ erneut. Konfliktablauf mit zwei echten Tabs: Art in B ändern, Text in A speichern (erwartet: ein Tipp, beide Änderungen bleiben); beide ändern den Text (erwartet: erster Tipp zeigt den fremden Text vollständig, zweiter überschreibt).
-2. JSON-Erkennung in `public/js/infos.js` (`JSON_ANFANG_QUELLE`, `JSON_BEGINN`, `JSON_EINLEITUNG`, `JSON_ANFANG_ZEILE`, `infoJsonText`): Freitext fälschlich als JSON, KI-Antworten fälschlich abgelehnt?
-3. Station (`DATUM`, `SATZENDE`, `istStation`) und Satzregel in `teileAufzaehlung` (Schlusspunkt zählt ab einem Teil mit drei Wörtern): Nebenwirkungen bei typischen Lebensläufen und Skill-Listen?
-4. Logiktests: 81/81 erwartet.
+Behoben: (1) Erneutes Kopieren nutzt jetzt denselben Ausweichweg wie das erste Kopieren (`promptErneutKopieren` und `manuellKopieren` in `public/js/steckbrief.js`, gemeinsames `erzeugePrompt`): Dialog mit Hinweis auf Profildaten, allen Warnungen und markiertem Text. (2) Dialog-Textfeld 16 px (`public/css/stil.css`).
 
-Nur Befunde bei realistischer Nutzung als WICHTIG; Randfälle der Heuristik als KLEINIGKEIT.
+1. Deine beiden Prüffälle erneut: verweigerte Zwischenablage, fiktives Profil ohne Projekte, Stelle ohne Anzeigentext und Motivation → beim ersten und beim erneuten Kopieren derselbe Hinweis und dieselben drei Warnungen.
+2. Mit erlaubter Zwischenablage: Meldung „Prompt kopiert“, Text identisch, `fortschritt` unverändert.
+3. Logiktests 81/81.
 
 ## Letzte Prüfung
 
-2026-12-10 · Codex · Viertes Review Revision 9 auf Branch `infos`, uncommitteter Arbeitsstand mit 81 Tests.
+2026-12-11 · Codex · „Prompt erneut kopieren“, uncommittierter Stand auf `main` über `0b92d14`.
 
 | Schweregrad | Datei / Abschnitt | Befund mit Prüfwert | Korrekturvorschlag |
 |---|---|---|---|
-| KLEINIGKEIT | infos.js · istStation | Ein vollständiger Satz mit Jahreszahl („Seit 2024 organisiere ich Tutorien.“) wird über eine Leerzeile zum Kopf eines nachfolgenden unabhängigen Listenpunkts. | Bei eindeutigen Satzenden die Datums-Ausnahme auf Stationszeilen begrenzen. „Seit 09/2024“ und Organisationsabkürzungen weiter zulassen. |
-| KLEINIGKEIT | infos.js · teileAufzaehlung | „Skills: Python, Microsoft Power BI.“ ergibt gemäß der Drei-Wörter-Regel einen gemeinsamen Eintrag. Der Inhalt bleibt vollständig. | Bei kurzen Produktlisten optional in der Vorschau das Teilen anbieten. |
-| KLEINIGKEIT | infos.js · JSON_EINLEITUNG | „Hier sind die Angaben.“ plus Leerzeile und gültiges Objekt ohne Codezaun wird wegen des Punkts als Freitext angeboten. Die entsprechende Einleitung mit Doppelpunkt funktioniert. | Einen separaten, eindeutig erkennbaren JSON-Absatz nach typischem Begleitsatz erkennen; eingebettete Beispiele in Fließtext weiterhin als Text behandeln. |
+| WICHTIG (erledigt) | public/js/steckbrief.js · erneutes Kopieren / SPEC 2.4.1 | Bei verweigertem Zwischenablagezugriff zeigt die Bewerbungsvorschau den markierten Text, blendet aber den vorgeschriebenen Hinweis auf persönliche Profildaten und alle Warnungen aus. Beim fiktiven Profil ohne Projekte und der Stelle ohne Anzeigentext und Motivation fehlten alle drei erwarteten Warnungen. | Beim manuellen Wiederholen das vollständige Prompt-Objekt mit Text, Hinweis und Warnungen an dieselbe Dialogfunktion wie beim ersten Kopieren geben. Den Wiederholungsfall bei verweigertem Zugriff mit einem ausgefüllten Profil prüfen. |
+| KLEINIGKEIT (erledigt) | public/css/stil.css · dialog textarea | Das schreibgeschützte, zum manuellen Kopieren fokussierte Textfeld verwendet bei 390 px nur 15 px Schrift. | Dialogtext auf mindestens 16 px setzen und auf dem iPhone prüfen. |
 
-**Selbst getestet:** 81/81 Logiktests im cachefreien Chrome. Alle sechs vorigen Befunde mit fiktiven Daten nachgestellt: zweites Fragment nach Codeblock abgelehnt; Einleitung mit Doppelpunkt und Leerzeile akzeptiert; Datum und „e. V.“ mit Tätigkeit verbunden; eckige Klammern im Freitext erhalten; Sprachsatz und eingerückte Rubrik richtig erfasst. Zwei echte Tabs am selben Speicher: Art und Text blieben nach einem Tipp erhalten. Bei konkurrierendem Text zeigte Tipp eins den vollständigen aufklappbaren Fremdwert (464 Zeichen), Tipp zwei speicherte den eigenen. Bei 390 px Häkchen 44 × 44 px, Art-Auswahlen 44 px hoch und 16 px Schrift. Keine JS-Ausnahmen oder externen HTTP-Anfragen im Durchlauf. Standardprüfungen ohne auffälligen Fund: Diff-Whitespace, DOM-/Netzwerk-Suchmuster, Dateistatus inklusive ignorierter Dateien und Suche nach Exporten. Browserdaten des Testlaufs gelöscht, Testserver beendet.
+**Selbst getestet:** 81/81 Logiktests im Chrome-Browser mit deaktiviertem Cache. Im Steckbrief bei 390 px für eine Link-Stelle und eine ausgefüllte Stelle jeweils den ersten Prompt und zwei Wiederholungen mit überschriebener Test-Zwischenablage verglichen. Inhalte identisch, nächster Schritt und kompletter gespeicherter Stand beim Wiederholen unverändert. Verweigertes Schreiben für beide Wege geprüft: Dialog offen und gesamter Originaltext markiert. Geprüfte Aktionsknöpfe 324 × 47 px. Keine JS-Ausnahmen oder externen HTTP-Anfragen im Durchlauf. Diff-, Dateistatus-, Export- und DOM-/Netzwerkprüfung ohne auffälligen Fund. Nur fiktive Daten, Testbestand gelöscht und Testserver beendet.
 
-**Nicht getestet:** physisches iPhone, Safari, echte Zwischenablage und externer KI-Chat.
+**Nicht getestet:** physisches iPhone, Safari und echte Systemzwischenablage.
 
-**Commit-Freigabe: ja.**
+**Commit-Freigabe: nach Korrekturen.**
 
 ## Erledigt
 
